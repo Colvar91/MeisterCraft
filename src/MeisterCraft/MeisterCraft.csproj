@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
 
   <PropertyGroup>
-    <Version>1.1.0.0</Version>
+    <Version>1.1.0.1</Version>
     <Description>Crafting rotations, macros, batch orders and Cosmic Exploration for FFXIV.</Description>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
