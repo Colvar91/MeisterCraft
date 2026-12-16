@@ -15,13 +15,13 @@ namespace MeisterCraft.Windows;
 /// <summary>Main window: animated banner, page navigation, solver, queue, Cosmic Exploration, food/pots and settings.</summary>
 public sealed class MainWindow : Window, IDisposable
 {
-    private static readonly (FontAwesomeIcon Icon, string Name)[] Pages =
+    private static readonly (FontAwesomeIcon Icon, Func<string> Name)[] Pages =
     [
-        (FontAwesomeIcon.Hammer, "Solver"),
-        (FontAwesomeIcon.ListOl, "Warteschlange"),
-        (FontAwesomeIcon.Rocket, "Cosmic"),
-        (FontAwesomeIcon.Utensils, "Food & Pots"),
-        (FontAwesomeIcon.Cog, "Einstellungen"),
+        (FontAwesomeIcon.Hammer, () => Loc.Solver),
+        (FontAwesomeIcon.ListOl, () => Loc.Queue),
+        (FontAwesomeIcon.Rocket, () => Loc.Cosmic),
+        (FontAwesomeIcon.Utensils, () => Loc.FoodPots),
+        (FontAwesomeIcon.Cog, () => Loc.Settings),
     ];
 
     private readonly Configuration _config;
@@ -56,7 +56,7 @@ public sealed class MainWindow : Window, IDisposable
     private bool _showMacroText;
 
     // cosmic page
-    private sealed record MissionMacro(string Title, RecipeInfo Recipe, CraftPlan Plan, List<string> Macros, int ChargesUsed);
+    private sealed record MissionMacro(int FirstPiece, string Title, RecipeInfo Recipe, CraftPlan Plan, List<string> Macros, int ChargesUsed);
     private Task<List<MissionMacro>>? _missionMacroTask;
     private uint _missionMacroId;
     private List<MissionMacro>? _missionMacros;
@@ -139,12 +139,12 @@ public sealed class MainWindow : Window, IDisposable
     private (string Text, Vector4 Color, bool Busy) RunState()
     {
         if (_executor.Running)
-            return _executor.PauseRequested ? ("Pausiert nach diesem Craft", Ui.Warn, true) : (_executor.Status.Length > 0 ? _executor.Status : "Läuft", Ui.Good, true);
+            return _executor.PauseRequested ? (Loc.PausingAfterThisCraft, Ui.Warn, true) : (_executor.Status.Length > 0 ? _executor.Status : Loc.Running, Ui.Good, true);
         if (_executor.LastError != null)
-            return ("Angehalten", Ui.Bad, false);
+            return (Loc.Halted, Ui.Bad, false);
         if (_executor.CurrentJob != null)
-            return ("Pausiert", Ui.Warn, false);
-        return ("Bereit", Ui.Accent, false);
+            return (Loc.PausedCraftExecutor, Ui.Warn, false);
+        return (Loc.Ready, Ui.Accent, false);
     }
 
     private BannerInfo BannerState(CrafterStats? stats)
@@ -152,7 +152,7 @@ public sealed class MainWindow : Window, IDisposable
         var (done, total) = _executor.QueueProgress();
         var calc = _solver.Activity.Where(a => a.Elapsed.TotalSeconds > 0.3).Select(a => $"{a.Text} · {a.Elapsed.TotalSeconds:F1} s").FirstOrDefault();
         var (text, color, busy) = RunState();
-        var statsText = stats == null ? "Nicht eingeloggt" : stats.IsCrafter ? stats.ToString() : $"{GameData.JobAbbreviation(stats.JobId)} – kein Handwerker";
+        var statsText = stats == null ? Loc.NotLoggedIn : stats.IsCrafter ? stats.ToString() : string.Format(Loc.IsNotACrafter, GameData.JobAbbreviation(stats.JobId));
         return new BannerInfo(text, color, busy, total > 0 ? (float)done / total : 0, _executor.Running && total > 0, statsText, calc, _executor.Run.Crafts);
     }
 
@@ -166,7 +166,7 @@ public sealed class MainWindow : Window, IDisposable
         dl.AddRect(pos, pos + new Vector2(width, h), Ui.Col(new Vector4(1, 1, 1, 0.05f)), h / 2, ImDrawFlags.None, Ui.S(1));
 
         var queueCount = _executor.Queue.Sum(j => j.Remaining);
-        var labelWidths = Pages.Select(p => Ui.IconSize(p.Icon).X + Ui.S(8) + ImGui.CalcTextSize(p.Name, false, -1f).X + Ui.S(30)).ToArray();
+        var labelWidths = Pages.Select(p => Ui.IconSize(p.Icon).X + Ui.S(8) + ImGui.CalcTextSize(p.Name(), false, -1f).X + Ui.S(30)).ToArray();
         var showLabels = labelWidths.Sum() <= width - Ui.S(8);
         var widths = showLabels ? labelWidths : Pages.Select(p => Ui.IconSize(p.Icon).X + Ui.S(30)).ToArray();
         // spread the items evenly over the bar
@@ -202,17 +202,17 @@ public sealed class MainWindow : Window, IDisposable
             }
             var hovered = ImGui.IsItemHovered();
             if (hovered && !showLabels)
-                ImGui.SetTooltip(Pages[i].Name);
+                ImGui.SetTooltip(Pages[i].Name());
             var hv = Anim.To($"nav.h.{i}", hovered ? 1f : 0f, 12f);
             var onPill = MathF.Abs(px - xs[i]) < widths[i] / 2;
             var color = onPill ? new Vector4(0.07f, 0.07f, 0.1f, 1f) : Ui.Lerp(Ui.Muted, new Vector4(1, 1, 1, 1), hv);
             var iconSize = Ui.IconSize(Pages[i].Icon);
-            var contentW = showLabels ? iconSize.X + Ui.S(8) + ImGui.CalcTextSize(Pages[i].Name, false, -1f).X : iconSize.X;
+            var contentW = showLabels ? iconSize.X + Ui.S(8) + ImGui.CalcTextSize(Pages[i].Name(), false, -1f).X : iconSize.X;
             var cx = pos.X + xs[i] + (widths[i] - contentW) / 2;
             var lift = hv * Ui.S(1);
             Ui.DrawIcon(dl, new Vector2(cx, pos.Y + (h - iconSize.Y) / 2 - lift), Pages[i].Icon, Ui.Col(color));
             if (showLabels)
-                dl.AddText(new Vector2(cx + iconSize.X + Ui.S(8), pos.Y + (h - ImGui.GetTextLineHeight()) / 2 - lift), Ui.Col(color), Pages[i].Name);
+                dl.AddText(new Vector2(cx + iconSize.X + Ui.S(8), pos.Y + (h - ImGui.GetTextLineHeight()) / 2 - lift), Ui.Col(color), Pages[i].Name());
             if (i == 1 && queueCount > 0)
                 Ui.Badge(dl, pos + new Vector2(xs[i] + widths[i] - Ui.S(14), Ui.S(9)), queueCount > 999 ? "999+" : queueCount.ToString(), onPill ? new Vector4(1, 1, 1, 0.95f) : Ui.Accent);
         }
@@ -238,12 +238,12 @@ public sealed class MainWindow : Window, IDisposable
 
         ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - right + Ui.S(8));
         ImGui.SetCursorPosY(y);
-        Ui.Chip(_ipc.Active ? "ICE verbunden" : "ICE –", _ipc.Active ? Ui.Good : Ui.Muted);
+        Ui.Chip(_ipc.Active ? Loc.ICEConnected : "ICE –", _ipc.Active ? Ui.Good : Ui.Muted);
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(_ipc.StatusText);
         ImGui.SameLine();
         ImGui.SetCursorPosY(y - Ui.S(2));
-        if (Ui.IconButton("footerProgress", FontAwesomeIcon.ChartLine, "Fortschrittsfenster", null, ImGui.GetFrameHeight() - Ui.S(2)))
+        if (Ui.IconButton("footerProgress", FontAwesomeIcon.ChartLine, Loc.ProgressWindow, null, ImGui.GetFrameHeight() - Ui.S(2)))
             _openProgress();
     }
 
@@ -314,7 +314,7 @@ public sealed class MainWindow : Window, IDisposable
         if (stats == null)
             return null;
         if (stats.JobId != recipe.JobId)
-            note = $"Du bist {GameData.JobAbbreviation(stats.JobId)} – die Werte gelten für deinen aktuellen Job, nicht für {recipe.JobAbbreviation}. Wechsle den Job oder trage die Werte manuell ein.";
+            note = string.Format(Loc.DifferentJob, GameData.JobAbbreviation(stats.JobId), recipe.JobAbbreviation);
         if (_withConsumables)
         {
             int dCraft = 0, dControl = 0, dCp = 0;
@@ -331,7 +331,7 @@ public sealed class MainWindow : Window, IDisposable
             if (dCraft + dControl + dCp > 0)
             {
                 stats = stats with { Craftsmanship = stats.Craftsmanship + dCraft, Control = stats.Control + dControl, Cp = stats.Cp + dCp };
-                note += (note.Length > 0 ? "\n" : "") + $"Mit Food/Pot gerechnet: +{dCraft} Kunstfertigkeit, +{dControl} Kontrolle, +{dCp} CP.";
+                note += (note.Length > 0 ? "\n" : "") + string.Format(Loc.FoodAndMedicineIncludedCraftsmanshipControl, dCraft, dControl, dCp);
             }
         }
         if (recipe.IsCosmic)
@@ -365,17 +365,17 @@ public sealed class MainWindow : Window, IDisposable
     {
         var w = ImGui.GetContentRegionAvail().X;
         var buttonSize = ImGui.GetFrameHeight() + Ui.S(4);
-        Ui.Search("recipeSearch", "Rezept suchen", ref _recipeFilter, w - buttonSize - Ui.S(8));
+        Ui.Search("recipeSearch", Loc.SearchRecipes, ref _recipeFilter, w - buttonSize - Ui.S(8));
         ImGui.SameLine(0, Ui.S(8));
-        if (Ui.IconButton("fromBook", FontAwesomeIcon.BookOpen, "Im Rezeptbuch (auch Cosmic) gewähltes Rezept übernehmen", null, buttonSize))
+        if (Ui.IconButton("fromBook", FontAwesomeIcon.BookOpen, Loc.UseTheSelectedRecipeFromThe, null, buttonSize))
         {
             var id = GameUi.SelectedRecipeId;
             if (id != 0 && GameData.GetRecipe(id) is { } r)
                 Select(r);
         }
 
-        Ui.Switch("Food/Pot einrechnen##withCons", ref _withConsumables, "Konfiguriertes Food und Pot werden in die Werte eingerechnet, solange der Buff nicht aktiv ist.");
-        Ui.Switch("Werte manuell eintragen##manual", ref _manualStats);
+        Ui.Switch(Loc.IncludeFoodAndMedicine, ref _withConsumables, Loc.IncludeConfiguredFoodAndMedicineIf);
+        Ui.Switch(Loc.EnterStatsManually, ref _manualStats);
         if (_manualStats)
         {
             var fieldW = (ImGui.GetContentRegionAvail().X - Ui.S(8)) / 2;
@@ -388,15 +388,15 @@ public sealed class MainWindow : Window, IDisposable
                 v = Math.Clamp(v, min, max);
                 ImGui.EndGroup();
             }
-            Field("Stufe", ref _manualLevel, 1, 1, 100);
+            Field(Loc.Level, ref _manualLevel, 1, 1, 100);
             ImGui.SameLine(0, Ui.S(8));
-            Field("CP", ref _manualCp, 1, 0, 2000);
-            Field("Kunstfertigkeit", ref _manualCraftsmanship, 10, 0, 10000);
+            Field(Loc.CP, ref _manualCp, 1, 0, 2000);
+            Field(Loc.Craftsmanship, ref _manualCraftsmanship, 10, 0, 10000);
             ImGui.SameLine(0, Ui.S(8));
-            Field("Kontrolle", ref _manualControl, 10, 0, 10000);
+            Field(Loc.Control, ref _manualControl, 10, 0, 10000);
             Field($"{GameData.ActionName(CraftAction.StellarSteadyHand)}##ssh", ref _manualSsh, 1, 0, 10);
-            Ui.Switch("Spezialist##mspec", ref _manualSpecialist);
-            Ui.Switch("Prunk-/Kosmo-Werkzeug##mtool", ref _manualSplendorous);
+            Ui.Switch(Loc.SpecialistMspec, ref _manualSpecialist);
+            Ui.Switch(Loc.SplendorousCosmicToolMtool, ref _manualSplendorous);
         }
 
         if (_recipeFilter != _lastFilter)
@@ -409,14 +409,14 @@ public sealed class MainWindow : Window, IDisposable
         var searching = _recipeFilter.Trim().Length >= 2;
         var list = searching ? _recipeResults : _recent;
         if (searching)
-            Ui.Section(_recipeResults.Count == 0 ? "Nichts gefunden" : $"{_recipeResults.Count}{(_recipeResults.Count == 80 ? "+" : "")} Treffer");
+            Ui.Section(_recipeResults.Count == 0 ? Loc.NoMatches : string.Format(Loc.Results, _recipeResults.Count, (_recipeResults.Count == 80 ? "+" : "")));
         else if (_recent.Count > 0)
-            Ui.Section("Zuletzt gewählt");
+            Ui.Section(Loc.RecentRecipes);
         else
         {
-            Ui.Section("Rezepte");
+            Ui.Section(Loc.Recipes);
             ImGui.PushTextWrapPos();
-            ImGui.TextColored(Ui.Muted, "Tippe mindestens zwei Buchstaben eines Gegenstands, z. B. „Tincture“ oder „Fruitcake“, oder übernimm das Rezept aus dem Rezeptbuch.");
+            ImGui.TextColored(Ui.Muted, Loc.TypeAtLeastTwoCharactersOr);
             ImGui.PopTextWrapPos();
         }
         foreach (var r in list)
@@ -441,13 +441,13 @@ public sealed class MainWindow : Window, IDisposable
             dl.AddText(sub, Ui.Col(color), text);
             sub.X += ImGui.CalcTextSize(text, false, -1f).X + Ui.S(8);
         }
-        Tag($"{r.JobAbbreviation} · Stufe {r.ClassJobLevel}", Ui.Muted);
+        Tag(string.Format(Loc.LevelMainWindow, r.JobAbbreviation, r.ClassJobLevel), Ui.Muted);
         if (r.IsCosmic)
-            Tag("Cosmic", Ui.ProgressBlue);
+            Tag(Loc.Cosmic, Ui.ProgressBlue);
         if (r.IsExpert)
-            Tag("Experte", Ui.Bad);
+            Tag(Loc.Expert, Ui.Bad);
         if (r.IsCollectable)
-            Tag("Sammelobjekt", Ui.QualityGold);
+            Tag(Loc.Collectable, Ui.QualityGold);
         if (r.AmountResult > 1)
             Tag($"×{r.AmountResult}", Ui.Muted);
         dl.PopClipRect();
@@ -469,7 +469,7 @@ public sealed class MainWindow : Window, IDisposable
     {
         if (_selected == null)
         {
-            EmptyState(FontAwesomeIcon.Hammer, "Wähle links ein Rezept", "MeisterCraft berechnet die Rotation mit der höchsten Qualität, erzeugt Makros und craftet auf Wunsch beliebig viele Stück automatisch.");
+            EmptyState(FontAwesomeIcon.Hammer, Loc.SelectARecipeOnTheLeft, Loc.FindTheHighestQualityRotationCopy);
             return;
         }
         var recipe = _selected;
@@ -484,26 +484,26 @@ public sealed class MainWindow : Window, IDisposable
         ImGui.TextUnformatted(recipe.ItemName);
         Ui.Chip(recipe.JobAbbreviation, Ui.Accent);
         ImGui.SameLine();
-        Ui.Chip($"Stufe {recipe.ClassJobLevel}", Ui.Muted);
+        Ui.Chip(string.Format(Loc.LevelMainWindowLabel, recipe.ClassJobLevel), Ui.Muted);
         if (recipe.IsCosmic)
         {
             ImGui.SameLine();
-            Ui.Chip("Cosmic", Ui.ProgressBlue);
+            Ui.Chip(Loc.Cosmic, Ui.ProgressBlue);
         }
         if (recipe.IsExpert)
         {
             ImGui.SameLine();
-            Ui.Chip("Experte", Ui.Bad);
+            Ui.Chip(Loc.Expert, Ui.Bad);
         }
         if (recipe.IsCollectable)
         {
             ImGui.SameLine();
-            Ui.Chip("Sammelobjekt", Ui.QualityGold);
+            Ui.Chip(Loc.Collectable, Ui.QualityGold);
         }
         if (recipe.AmountResult > 1)
         {
             ImGui.SameLine();
-            Ui.Chip($"{recipe.AmountResult} pro Craft", Ui.Muted);
+            Ui.Chip(string.Format(Loc.PerCraft, recipe.AmountResult), Ui.Muted);
         }
         ImGui.EndGroup();
         ImGui.Spacing();
@@ -519,7 +519,7 @@ public sealed class MainWindow : Window, IDisposable
         }
         if (stats == null)
         {
-            ImGui.TextColored(Ui.Muted, "Nicht eingeloggt – trage die Werte links manuell ein.");
+            ImGui.TextColored(Ui.Muted, Loc.OfflineEnterStatsOnTheLeft);
             Ui.EndPage();
             return;
         }
@@ -531,26 +531,26 @@ public sealed class MainWindow : Window, IDisposable
         // recipe values as tiles
         var tiles = new List<(FontAwesomeIcon Icon, string Value, string Caption, Vector4 Color)>
         {
-            (FontAwesomeIcon.Tasks, settings.MaxProgress.ToString(), "Fortschritt", Ui.ProgressBlue),
-            (FontAwesomeIcon.Star, settings.MaxQuality == 0 ? "–" : values.MaxQuality.ToString(), settings.MaxQuality == 0 ? "nur Fertigstellung" : "Qualität", Ui.QualityGold),
-            (FontAwesomeIcon.ShieldAlt, settings.MaxDurability.ToString(), "Haltbarkeit", Ui.Good),
-            (FontAwesomeIcon.Bolt, settings.MaxCp.ToString(), "CP", Ui.Accent),
+            (FontAwesomeIcon.Tasks, settings.MaxProgress.ToString(), Loc.Progress, Ui.ProgressBlue),
+            (FontAwesomeIcon.Star, settings.MaxQuality == 0 ? "–" : values.MaxQuality.ToString(), settings.MaxQuality == 0 ? Loc.CompletionOnly : Loc.QualityMainWindow, Ui.QualityGold),
+            (FontAwesomeIcon.ShieldAlt, settings.MaxDurability.ToString(), Loc.Durability, Ui.Good),
+            (FontAwesomeIcon.Bolt, settings.MaxCp.ToString(), Loc.CP, Ui.Accent),
         };
         if (ssh > 0)
-            tiles.Add((FontAwesomeIcon.Magic, $"×{ssh}", "Ruhige Hand", new Vector4(0.7f, 0.55f, 1f, 1f)));
+            tiles.Add((FontAwesomeIcon.Magic, $"×{ssh}", Loc.SteadyHand, new Vector4(0.7f, 0.55f, 1f, 1f)));
         DrawTiles("recipeTiles", tiles);
 
         // solve
         var solving = _solveTask is { IsCompleted: false };
         ImGui.Spacing();
         ImGui.BeginDisabled(solving);
-        if (Ui.Button(solving ? "Berechne##solve" : "Rotation berechnen##solve", null, Ui.S(210), FontAwesomeIcon.Calculator))
+        if (Ui.Button(solving ? Loc.SolvingSolve : Loc.SolveRotation, null, Ui.S(210), FontAwesomeIcon.Calculator))
         {
             _solveError = null;
             _result = null;
             _resultRecipe = recipe;
             _solveStarted = DateTime.Now;
-            _solveTask = recipe.IsCosmic ? _solver.SolveCosmicAsync(recipe, stats, ssh, itemsSharing) : _solver.SolveAsync(settings, null, $"Rotation für {recipe.ItemName}");
+            _solveTask = recipe.IsCosmic ? _solver.SolveCosmicAsync(recipe, stats, ssh, itemsSharing) : _solver.SolveAsync(settings, null, string.Format(Loc.RotationFor, recipe.ItemName));
         }
         ImGui.EndDisabled();
         if (solving)
@@ -564,8 +564,8 @@ public sealed class MainWindow : Window, IDisposable
         {
             ImGui.PushTextWrapPos();
             ImGui.TextColored(Ui.Muted, itemsSharing == 0
-                ? "Vorprodukt: zählt nicht für die Punkte, daher ohne Ladungen der Stellaren Ruhigen Hand (sie bleiben für die Hauptstücke)."
-                : itemsSharing > 1 ? $"Die {ssh} Ladungen gelten für die ganze Mission ({itemsSharing} Stück): Es werden nur so viele genutzt, wie für 100 % nötig sind." : "");
+                ? Loc.ComponentsEarnNoPointsStellarSteady
+                : itemsSharing > 1 ? string.Format(Loc.ChargesAreSharedAcrossItemsOnly, ssh, itemsSharing) : "");
             ImGui.PopTextWrapPos();
         }
 
@@ -573,7 +573,7 @@ public sealed class MainWindow : Window, IDisposable
         {
             _solveTask = null;
             if (task.IsFaulted)
-                _solveError = task.Exception?.InnerException?.Message ?? "Fehler";
+                _solveError = task.Exception?.InnerException?.Message ?? Loc.Error;
             else if (!task.IsCanceled)
             {
                 _result = task.Result;
@@ -610,36 +610,36 @@ public sealed class MainWindow : Window, IDisposable
         var r = plan.Result;
         var max = plan.Settings.MaxQuality;
         var flash = Anim.Flash("result.flash", 1.2f);
-        Ui.BeginCard("result", FontAwesomeIcon.Magic, "Rotation");
+        Ui.BeginCard("result", FontAwesomeIcon.Magic, Loc.Rotation);
         var w = ImGui.GetContentRegionAvail().X - Ui.S(12);
         if (max > 0)
         {
             var q = Math.Min((int)r.Quality, max);
             Ui.Bar("result.q", (float)q / max, new Vector2(w, Ui.S(24)), r.ReachesTargetQuality ? Ui.QualityGold : Ui.Warn,
-                $"Qualität {q} / {max} · {Math.Floor(100.0 * q / max):F0} %", false, flash);
+                string.Format(Loc.QualityMainWindowLabel, q, max, Math.Floor(100.0 * q / max)), false, flash);
             if (GameData.CosmicScoreText(recipe.RowId, q, max) is { } score)
-                Ui.Chip($"Cosmic: {score}", r.ReachesTargetQuality ? Ui.Good : Ui.Warn);
+                Ui.Chip(string.Format(Loc.CosmicMainWindow, score), r.ReachesTargetQuality ? Ui.Good : Ui.Warn);
         }
         else
         {
-            Ui.Bar("result.q", 1f, new Vector2(w, Ui.S(24)), Ui.ProgressBlue, $"Fertigstellung · Fortschritt {r.FinalState.Progress}/{plan.Settings.MaxProgress}", false, flash);
+            Ui.Bar("result.q", 1f, new Vector2(w, Ui.S(24)), Ui.ProgressBlue, string.Format(Loc.CompletionProgress, r.FinalState.Progress, plan.Settings.MaxProgress), false, flash);
         }
         ImGui.Spacing();
         var ssh = r.Actions.Count(a => a == CraftAction.StellarSteadyHand);
         var tiles = new List<(FontAwesomeIcon, string, string, Vector4)>
         {
-            (FontAwesomeIcon.ShoePrints, r.Steps.ToString(), "Schritte", Ui.Accent),
-            (FontAwesomeIcon.Clock, $"~{r.Duration} s", "Dauer", Ui.ProgressBlue),
-            (FontAwesomeIcon.Bolt, r.FinalState.Cp.ToString(), "CP übrig", Ui.Good),
-            (FontAwesomeIcon.ShieldAlt, r.FinalState.Durability.ToString(), "Haltbarkeit übrig", Ui.Muted),
+            (FontAwesomeIcon.ShoePrints, r.Steps.ToString(), Loc.Steps, Ui.Accent),
+            (FontAwesomeIcon.Clock, $"~{r.Duration} s", Loc.Duration, Ui.ProgressBlue),
+            (FontAwesomeIcon.Bolt, r.FinalState.Cp.ToString(), Loc.CPLeft, Ui.Good),
+            (FontAwesomeIcon.ShieldAlt, r.FinalState.Durability.ToString(), Loc.DurabilityLeft, Ui.Muted),
         };
         if (ssh > 0)
-            tiles.Add((FontAwesomeIcon.Magic, $"{ssh}×", "Ruhige Hand", new Vector4(0.7f, 0.55f, 1f, 1f)));
+            tiles.Add((FontAwesomeIcon.Magic, $"{ssh}×", Loc.SteadyHand, new Vector4(0.7f, 0.55f, 1f, 1f)));
         DrawTilesInCard("resultTiles", tiles, w);
-        ImGui.TextColored(Ui.Muted, r.Elapsed.TotalSeconds > 0 ? $"berechnet in {r.Elapsed.TotalSeconds:F1} s" : "aus dem Speicher");
+        ImGui.TextColored(Ui.Muted, r.Elapsed.TotalSeconds > 0 ? string.Format(Loc.SolvedInS, r.Elapsed.TotalSeconds) : Loc.FromCache);
 
         // the rotation as action icons
-        Ui.Section("Aktionen");
+        Ui.Section(Loc.Actions);
         var size = Ui.S(36);
         var spacing = Ui.S(6);
         var perRow = Math.Max(1, (int)((w + spacing) / (size + spacing)));
@@ -664,18 +664,18 @@ public sealed class MainWindow : Window, IDisposable
         }
 
         // macros
-        Ui.Section($"Makros ({_macros.Count})");
+        Ui.Section(string.Format(Loc.Macros, _macros.Count));
         for (var i = 0; i < _macros.Count; i++)
         {
             if (i > 0)
                 ImGui.SameLine();
-            if (Ui.Button($"Makro {i + 1} kopieren##macro{i}", null, 0, FontAwesomeIcon.Copy))
+            if (Ui.Button(string.Format(Loc.CopyMacro, i + 1, i), null, 0, FontAwesomeIcon.Copy))
             {
                 ImGui.SetClipboardText(_macros[i]);
                 Anim.Trigger($"copied{i}");
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"{_macros[i].Split('\n').Length} Zeilen");
+                ImGui.SetTooltip(string.Format(Loc.Lines, _macros[i].Split('\n').Length));
         }
         for (var i = 0; i < _macros.Count; i++)
         {
@@ -683,12 +683,12 @@ public sealed class MainWindow : Window, IDisposable
             if (f > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(Ui.Good with { W = Math.Min(1, f * 2) }, $"Makro {i + 1} kopiert!");
+                ImGui.TextColored(Ui.Good with { W = Math.Min(1, f * 2) }, string.Format(Loc.MacroCopied, i + 1));
             }
         }
         if (_macros.Count > 0)
         {
-            Ui.Switch("Makrotext anzeigen##showMacro", ref _showMacroText);
+            Ui.Switch(Loc.ShowMacroText, ref _showMacroText);
             if (_showMacroText)
                 foreach (var m in _macros)
                 {
@@ -717,9 +717,9 @@ public sealed class MainWindow : Window, IDisposable
 
     private void DrawOrder(RecipeInfo recipe)
     {
-        Ui.BeginCard("order", FontAwesomeIcon.Boxes, "Auftrag", "Job, Food/Pots, Reparatur, Vorprodukte und Rotation werden automatisch erledigt – auch für große Mengen.");
+        Ui.BeginCard("order", FontAwesomeIcon.Boxes, Loc.Order, Loc.MeisterCraftHandlesGearSetsBuffsRepairs);
         var mode = _config.OrderInItems ? 0 : 1;
-        if (Ui.Segmented("orderMode", ["Stück", "Crafts"], ref mode, Ui.S(150)))
+        if (Ui.Segmented("orderMode", [Loc.Items, Loc.Crafts], ref mode, Ui.S(150)))
         {
             _config.OrderInItems = mode == 0;
             _config.Save();
@@ -729,18 +729,18 @@ public sealed class MainWindow : Window, IDisposable
         ImGui.InputInt("##orderAmount", ref _orderAmount, 1, 10, "%d", ImGuiInputTextFlags.None);
         _orderAmount = Math.Clamp(_orderAmount, 1, 99999);
         ImGui.SameLine();
-        if (Ui.Button("Max##orderMax", Ui.Muted, 0, FontAwesomeIcon.ArrowUp))
+        if (Ui.Button(Loc.MaxOrdermax, Ui.Muted, 0, FontAwesomeIcon.ArrowUp))
         {
             var max = MaterialPlanner.MaxCrafts(recipe, _config.CraftIntermediates);
             _orderAmount = Math.Max(1, _config.OrderInItems ? max * recipe.AmountResult : max);
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("So viel, wie das Material im Inventar hergibt (fehlende Vorprodukte werden mitgerechnet).");
+            ImGui.SetTooltip(Loc.MaximumCraftsWithYourInventoryIncluding);
 
         var crafts = _config.OrderInItems ? (_orderAmount + recipe.AmountResult - 1) / recipe.AmountResult : _orderAmount;
         var items = crafts * recipe.AmountResult;
-        ImGui.TextColored(Ui.Muted, (recipe.AmountResult > 1 ? $"= {crafts} Crafts, ergibt {items} Stück ({recipe.AmountResult} pro Craft)" : $"= {crafts} Crafts") +
-                                    $" · im Inventar: {GameUi.ItemCountAny(recipe.ItemId)}");
+        ImGui.TextColored(Ui.Muted, (recipe.AmountResult > 1 ? string.Format(Loc.CraftsItemsPerCraft, crafts, items, recipe.AmountResult) : string.Format(Loc.CraftsMainWindow, crafts)) +
+                                    string.Format(Loc.InventoryMainWindow, GameUi.ItemCountAny(recipe.ItemId)));
 
         // material list (inventory is read again every second)
         var key = (recipe.RowId, crafts, _config.CraftIntermediates);
@@ -756,37 +756,36 @@ public sealed class MainWindow : Window, IDisposable
         ImGui.SameLine(0, Ui.S(6));
         var intermediateCrafts = plan.Intermediates.Sum(i => i.Crafts);
         ImGui.TextColored(_orderTime != null ? Theme.Ink : Ui.Muted, _orderTime is { } orderTime
-            ? $"Dauer ca. {Ui.Duration(orderTime)} für {crafts + intermediateCrafts} Crafts" + (intermediateCrafts > 0 ? " (mit Vorprodukten)" : "")
-            : "Dauer: erscheint, sobald die Rotation berechnet ist");
+            ? string.Format(Loc.AboutForCrafts, Ui.Duration(orderTime), crafts + intermediateCrafts) + (intermediateCrafts > 0 ? Loc.IncludingComponents : "")
+            : Loc.SolveTheRotationForATime);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Geschätzt aus der Rotation (Aktionen und ihre Dauer im Spiel). Während des Craftens zählt das\n" +
-                             "Fortschrittsfenster diese Zeit rückwärts und gleicht sie mit jedem Craft an die echte Dauer an.");
+            ImGui.SetTooltip(Loc.EstimatedFromActionTimesTheProgress);
         var missing = plan.Raw.Count(r => r.Missing > 0);
         if (missing == 0)
-            Ui.Chip("Material vollständig", Ui.Good);
+            Ui.Chip(Loc.MaterialsReady, Ui.Good);
         else
-            Ui.Chip($"{missing} Material{(missing == 1 ? "" : "ien")} fehlen", Ui.Bad, true);
+            Ui.Chip(string.Format(Loc.MissingMaterials, missing), Ui.Bad, true);
         if (plan.Intermediates.Count > 0)
         {
             ImGui.SameLine();
-            Ui.Chip($"{plan.Intermediates.Sum(i => i.Crafts)} Vorprodukt-Crafts", Ui.Accent);
+            Ui.Chip(string.Format(Loc.ComponentCrafts, plan.Intermediates.Sum(i => i.Crafts)), Ui.Accent);
         }
-        Ui.Switch("Materialliste anzeigen##showMat", ref _showMaterials);
+        Ui.Switch(Loc.ShowMaterials, ref _showMaterials);
         if (_showMaterials)
             DrawMaterialTable(plan);
 
         ImGui.Spacing();
-        if (Ui.Button($"{crafts}× craften##orderGo", null, 0, FontAwesomeIcon.Play))
+        if (Ui.Button(string.Format(Loc.Craft, crafts), null, 0, FontAwesomeIcon.Play))
         {
             _executor.Enqueue(recipe.RowId, crafts, JobOrigin.Manual);
             if (_config.ShowProgressWindow)
                 _openProgress();
         }
         ImGui.SameLine();
-        if (Ui.Button("Nur einreihen##orderQueue", Ui.Muted, 0, FontAwesomeIcon.ListUl))
+        if (Ui.Button(Loc.AddToQueue, Ui.Muted, 0, FontAwesomeIcon.ListUl))
             _executor.Enqueue(recipe.RowId, crafts, JobOrigin.Manual, start: false);
         if (missing > 0)
-            ImGui.TextColored(Ui.Warn, "Es fehlen Materialien: Gecraftet wird, solange sie reichen.");
+            ImGui.TextColored(Ui.Warn, Loc.SomeMaterialsAreMissingCraftingWill);
         Ui.EndCard();
     }
 
@@ -794,10 +793,10 @@ public sealed class MainWindow : Window, IDisposable
     {
         if (!ImGui.BeginTable("##materials", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerH, Vector2.Zero, 0))
             return;
-        ImGui.TableSetupColumn("Material", ImGuiTableColumnFlags.WidthStretch, 3, 0);
-        ImGui.TableSetupColumn("Benötigt", ImGuiTableColumnFlags.WidthFixed, Ui.S(70), 0);
-        ImGui.TableSetupColumn("Vorhanden", ImGuiTableColumnFlags.WidthFixed, Ui.S(80), 0);
-        ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed, Ui.S(160), 0);
+        ImGui.TableSetupColumn(Loc.Material, ImGuiTableColumnFlags.WidthStretch, 3, 0);
+        ImGui.TableSetupColumn(Loc.Needed, ImGuiTableColumnFlags.WidthFixed, Ui.S(70), 0);
+        ImGui.TableSetupColumn(Loc.InStock, ImGuiTableColumnFlags.WidthFixed, Ui.S(80), 0);
+        ImGui.TableSetupColumn(Loc.Status, ImGuiTableColumnFlags.WidthFixed, Ui.S(160), 0);
         ImGui.TableHeadersRow();
         foreach (var line in plan.Intermediates.Concat(plan.Raw))
         {
@@ -810,11 +809,11 @@ public sealed class MainWindow : Window, IDisposable
             ImGui.TextUnformatted(line.Have.ToString());
             ImGui.TableNextColumn();
             if (line.IsCrafted)
-                ImGui.TextColored(Ui.Accent, $"wird gecraftet ({line.Crafts}×)");
+                ImGui.TextColored(Ui.Accent, string.Format(Loc.CraftMainWindow, line.Crafts));
             else if (line.Missing > 0)
-                ImGui.TextColored(Ui.Bad, $"fehlt {line.Missing}");
+                ImGui.TextColored(Ui.Bad, string.Format(Loc.Missing, line.Missing));
             else
-                ImGui.TextColored(Ui.Good, "ok");
+                ImGui.TextColored(Ui.Good, Loc.OK);
         }
         ImGui.EndTable();
     }
@@ -826,28 +825,28 @@ public sealed class MainWindow : Window, IDisposable
         var queue = _executor.Queue;
         if (_executor.Running)
         {
-            if (Ui.Button("Anhalten##qstop", Ui.Bad, 0, FontAwesomeIcon.Stop))
+            if (Ui.Button(Loc.Stop, Ui.Bad, 0, FontAwesomeIcon.Stop))
                 _executor.Stop();
             ImGui.SameLine();
             ImGui.BeginDisabled(_executor.PauseRequested);
-            if (Ui.Button("Nach diesem Craft pausieren##qpause", Ui.Warn, 0, FontAwesomeIcon.Pause))
+            if (Ui.Button(Loc.PauseAfterThisCraft, Ui.Warn, 0, FontAwesomeIcon.Pause))
                 _executor.PauseAfterCurrentCraft();
             ImGui.EndDisabled();
         }
         else
         {
             ImGui.BeginDisabled(queue.Count == 0);
-            if (Ui.Button("Starten##qstart", Ui.Good, 0, FontAwesomeIcon.Play))
+            if (Ui.Button(Loc.Start, Ui.Good, 0, FontAwesomeIcon.Play))
                 _executor.Start();
             ImGui.EndDisabled();
         }
         ImGui.SameLine();
         ImGui.BeginDisabled(queue.Count == 0);
-        if (Ui.Button("Leeren##qclear", Ui.Muted, 0, FontAwesomeIcon.Trash))
+        if (Ui.Button(Loc.Clear, Ui.Muted, 0, FontAwesomeIcon.Trash))
             _executor.Stop(true);
         ImGui.EndDisabled();
         ImGui.SameLine();
-        if (Ui.Button("Fortschrittsfenster##qprog", Ui.Muted, 0, FontAwesomeIcon.ChartLine))
+        if (Ui.Button(Loc.ProgressWindowQprog, Ui.Muted, 0, FontAwesomeIcon.ChartLine))
             _openProgress();
 
         var plan = _executor.CurrentPlan;
@@ -855,11 +854,11 @@ public sealed class MainWindow : Window, IDisposable
         if (plan != null && current != null && _executor.Phase is not ExecutorPhase.Idle)
         {
             ImGui.Spacing();
-            Ui.BeginCard("currentCraft", FontAwesomeIcon.Hammer, $"Aktueller Craft: {current.Recipe.ItemName}");
+            Ui.BeginCard("currentCraft", FontAwesomeIcon.Hammer, string.Format(Loc.CraftingMainWindow, current.Recipe.ItemName));
             var cond = _executor.CurrentCondition;
             Ui.Chip(ProgressWindow.ConditionText(cond), ProgressWindow.ConditionColor(cond), cond != Condition.Normal);
             ImGui.SameLine();
-            ImGui.TextColored(Ui.Muted, "Nächste Schritte:");
+            ImGui.TextColored(Ui.Muted, Loc.NextSteps);
             var size = Ui.S(30);
             var next = plan.Actions.Skip(_executor.CurrentPlanIndex).Take(12).ToList();
             for (var i = 0; i < next.Count; i++)
@@ -877,10 +876,10 @@ public sealed class MainWindow : Window, IDisposable
             Ui.EndCard();
         }
 
-        Ui.Section(queue.Count == 0 ? "Aufträge" : $"Aufträge · {queue.Sum(j => j.Remaining)} Crafts offen");
+        Ui.Section(queue.Count == 0 ? Loc.Orders : string.Format(Loc.OrdersCraftsLeft, queue.Sum(j => j.Remaining)));
         if (queue.Count == 0)
         {
-            EmptyState(FontAwesomeIcon.ListOl, "Die Warteschlange ist leer", "Rezepte im Solver oder Missionen unter „Cosmic“ hinzufügen. ICE kann Aufträge auch selbst einreihen.");
+            EmptyState(FontAwesomeIcon.ListOl, Loc.QueueEmpty, Loc.AddRecipesFromTheSolverOr);
             return;
         }
         var dl = ImGui.GetWindowDrawList();
@@ -912,7 +911,7 @@ public sealed class MainWindow : Window, IDisposable
             dl.PushClipRect(min, new Vector2(barX - Ui.S(8), max.Y), true);
             dl.AddText(new Vector2(tx, min.Y + h / 2 - line - Ui.S(1)), isCurrent ? Ui.Col(Ui.Brighten(Ui.Accent, 0.1f)) : ImGui.GetColorU32(ImGuiCol.Text), job.Recipe.ItemName);
             dl.AddText(new Vector2(tx, min.Y + h / 2 + Ui.S(1)), Ui.Col(Ui.Muted),
-                $"{job.Recipe.JobAbbreviation} · {job.OriginText}" + (job.Failed > 0 ? $" · {job.Failed}× fehlgeschlagen" : ""));
+                $"{job.Recipe.JobAbbreviation} · {job.OriginText}" + (job.Failed > 0 ? string.Format(Loc.FailedMainWindow, job.Failed) : ""));
             dl.PopClipRect();
 
             // progress
@@ -929,7 +928,7 @@ public sealed class MainWindow : Window, IDisposable
             Ui.BarText(dl, bMin, new Vector2(barW, barH), fillRight, barColor, $"{jobDone} / {job.Total}");
 
             ImGui.SetCursorScreenPos(new Vector2(max.X - Ui.S(38), min.Y + (h - Ui.S(28)) / 2));
-            if (Ui.IconButton($"rm{key}", FontAwesomeIcon.Times, "Aus der Warteschlange entfernen", Ui.Bad, Ui.S(28)))
+            if (Ui.IconButton($"rm{key}", FontAwesomeIcon.Times, Loc.RemoveFromQueue, Ui.Bad, Ui.S(28)))
                 _executor.Remove(job);
             ImGui.SetCursorScreenPos(min);
             ImGui.Dummy(new Vector2(width, h));
@@ -944,25 +943,25 @@ public sealed class MainWindow : Window, IDisposable
         var currentId = CosmicData.CurrentMissionId;
         if (currentId != 0 && CosmicData.GetMission(currentId) is { } current)
         {
-            Ui.BeginCard("activeMission", FontAwesomeIcon.Rocket, $"Aktive Mission: {current.Name.Trim()}");
+            Ui.BeginCard("activeMission", FontAwesomeIcon.Rocket, string.Format(Loc.ActiveMission, current.Name.Trim()));
             Ui.Chip(GameData.JobAbbreviation(current.JobId), Ui.Accent);
             if (current.IsCritical)
             {
                 ImGui.SameLine();
-                Ui.Chip("Kritisch", Ui.Bad, true);
+                Ui.Chip(Loc.Critical, Ui.Bad, true);
             }
             var charges = CosmicData.StellarSteadyHandCharges();
             if (current.StellarSteadyHandCharges > 0)
             {
                 ImGui.SameLine();
-                Ui.Chip($"Ruhige Hand {charges}/{current.StellarSteadyHandCharges}", new Vector4(0.7f, 0.55f, 1f, 1f));
+                Ui.Chip(string.Format(Loc.SteadyHandMainWindow, charges, current.StellarSteadyHandCharges), new Vector4(0.7f, 0.55f, 1f, 1f));
             }
             DrawMissionCrafts(current);
             ImGui.Spacing();
-            if (Ui.Button("Mission abarbeiten##activeGo", null, 0, FontAwesomeIcon.Play))
+            if (Ui.Button(Loc.CraftMissionItems, null, 0, FontAwesomeIcon.Play))
                 EnqueueMission(current);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Craftet alle Rezepte der Mission in der richtigen Reihenfolge (Vorprodukte zuerst) mit 100 % Qualität.");
+                ImGui.SetTooltip(Loc.CraftAllMissionRecipesInOrder);
             ImGui.SameLine();
             DrawMissionMacroButton(current);
             DrawMissionMacros(current);
@@ -970,20 +969,20 @@ public sealed class MainWindow : Window, IDisposable
         }
         else
         {
-            Ui.BeginCard("noMission", FontAwesomeIcon.Rocket, "Keine Mission aktiv", "Nimm eine Cosmic-Mission an (oder lass ICE das tun). Hier erscheint dann alles, was sie braucht.");
+            Ui.BeginCard("noMission", FontAwesomeIcon.Rocket, Loc.NoActiveMission, Loc.AcceptACosmicMissionYourselfOr);
             Ui.EndCard();
         }
         Ui.Dot(_ipc.Active ? Ui.Good : Ui.Muted, _ipc.Active);
         ImGui.SameLine();
-        ImGui.TextColored(_ipc.Active ? Ui.Good : Ui.Muted, _ipc.Active ? "ICE nutzt MeisterCraft zum Craften." : $"ICE: {_ipc.StatusText}");
+        ImGui.TextColored(_ipc.Active ? Ui.Good : Ui.Muted, _ipc.Active ? Loc.ICEUsesMeisterCraftForCrafting : $"ICE: {_ipc.StatusText}");
 
-        Ui.Section("Missionen");
+        Ui.Section(Loc.Missions);
         var zones = CosmicData.Zones;
         Ui.Segmented("zones", zones.Select(z => z.Name).ToArray(), ref _zoneIndex, ImGui.GetContentRegionAvail().X);
         ImGui.Spacing();
-        Ui.Switch("Nur aktueller Job##onlyJob", ref _onlyCurrentJob);
+        Ui.Switch(Loc.CurrentJobOnly, ref _onlyCurrentJob);
         ImGui.SameLine(0, Ui.S(20));
-        Ui.Search("missionSearch", "Mission oder Gegenstand suchen", ref _missionFilter, Math.Max(Ui.S(180), ImGui.GetContentRegionAvail().X));
+        Ui.Search("missionSearch", Loc.SearchMissionsOrItems, ref _missionFilter, Math.Max(Ui.S(180), ImGui.GetContentRegionAvail().X));
         ImGui.Spacing();
 
         var zone = zones[_zoneIndex];
@@ -1001,7 +1000,7 @@ public sealed class MainWindow : Window, IDisposable
             DrawMissionRow(m, currentId);
         }
         if (shown == 0)
-            ImGui.TextColored(Ui.Muted, "Keine Missionen für diese Auswahl.");
+            ImGui.TextColored(Ui.Muted, Loc.NoMatchingMissions);
     }
 
     private void DrawMissionRow(CosmicMission m, uint currentId)
@@ -1036,13 +1035,13 @@ public sealed class MainWindow : Window, IDisposable
         if (mainRecipe != null)
             Tag($"{main!.Quantity}× {mainRecipe.ItemName}", Ui.Muted);
         if (m.IsCritical)
-            Tag("Kritisch", Ui.Bad);
+            Tag(Loc.Critical, Ui.Bad);
         if (m.StellarSteadyHandCharges > 0)
-            Tag($"Ruhige Hand ×{m.StellarSteadyHandCharges}", new Vector4(0.7f, 0.55f, 1f, 1f));
+            Tag(string.Format(Loc.SteadyHandMainWindowLabel, m.StellarSteadyHandCharges), new Vector4(0.7f, 0.55f, 1f, 1f));
         if (m.MissionId == currentId)
-            Tag("aktiv", Ui.Good);
+            Tag(Loc.Active, Ui.Good);
         if (CosmicData.IsMissionCompleted(m.MissionId))
-            Tag("erledigt", Ui.Good);
+            Tag(Loc.DoneMainWindow, Ui.Good);
         dl.PopClipRect();
 
         if (!expanded)
@@ -1050,13 +1049,13 @@ public sealed class MainWindow : Window, IDisposable
         ImGui.Indent(Ui.S(30));
         ImGui.PushID($"m{m.MissionId}");
         DrawMissionCrafts(m);
-        if (Ui.Button("Jetzt craften##go", null, 0, FontAwesomeIcon.Play))
+        if (Ui.Button(Loc.CraftNow, null, 0, FontAwesomeIcon.Play))
             EnqueueMission(m);
         ImGui.SameLine();
-        if (Ui.Button("Einreihen##queue", Ui.Muted, 0, FontAwesomeIcon.ListUl))
+        if (Ui.Button(Loc.QueueQueue, Ui.Muted, 0, FontAwesomeIcon.ListUl))
             EnqueueMission(m, start: false);
         ImGui.SameLine();
-        if (Ui.Button("Im Solver##solver", Ui.Muted, 0, FontAwesomeIcon.Hammer) && mainRecipe != null)
+        if (Ui.Button(Loc.OpenInSolver, Ui.Muted, 0, FontAwesomeIcon.Hammer) && mainRecipe != null)
         {
             Select(mainRecipe);
             _page = 0;
@@ -1079,20 +1078,20 @@ public sealed class MainWindow : Window, IDisposable
             if (r == null)
                 continue;
             var have = GameUi.ItemCountAny(r.ItemId);
-            var text = c.IsMain ? $"{c.Quantity}× {r.ItemName}" : $"Vorprodukt: {r.ItemName}";
+            var text = c.IsMain ? $"{c.Quantity}× {r.ItemName}" : string.Format(Loc.ComponentMainWindow, r.ItemName);
             IconLine(r.ItemId, Ui.S(24), text);
             if (r.IsExpert)
             {
                 ImGui.SameLine();
-                Ui.Chip("Experte", Ui.Bad);
+                Ui.Chip(Loc.Expert, Ui.Bad);
             }
             if (c.IsMain && GameData.CosmicScoreTiers(r.RowId) is { } t)
             {
                 ImGui.SameLine();
-                Ui.Chip($"Stufen {t.Low} / {t.Mid} / {t.High} %", Ui.QualityGold);
+                Ui.Chip(string.Format(Loc.Tiers, t.Low, t.Mid, t.High), Ui.QualityGold);
             }
             ImGui.SameLine();
-            ImGui.TextColored(c.IsMain && have >= c.Quantity ? Ui.Good : Ui.Muted, $"im Inventar: {have}");
+            ImGui.TextColored(c.IsMain && have >= c.Quantity ? Ui.Good : Ui.Muted, string.Format(Loc.InStockMainWindow, have));
         }
     }
 
@@ -1101,11 +1100,11 @@ public sealed class MainWindow : Window, IDisposable
         var busy = _missionMacroTask is { IsCompleted: false };
         var mine = busy && _missionMacroId == m.MissionId;
         ImGui.BeginDisabled(busy);
-        if (Ui.Button(mine ? "Berechne Makros##mm" : "Makros erzeugen##mm", Ui.Muted, 0, FontAwesomeIcon.Scroll))
+        if (Ui.Button(mine ? Loc.GeneratingMacros : Loc.GenerateMacros, Ui.Muted, 0, FontAwesomeIcon.Scroll))
             StartMissionMacros(m);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Berechnet für jeden Craft der Mission (Vorprodukte und jedes Hauptstück) die Rotation mit deinen Werten\nund erzeugt die Ingame-Makros. Ladungen der Stellaren Ruhigen Hand werden auf die Stücke verteilt.");
+            ImGui.SetTooltip(Loc.GenerateMacrosForEachComponentAnd);
         if (mine)
         {
             ImGui.SameLine();
@@ -1128,7 +1127,7 @@ public sealed class MainWindow : Window, IDisposable
             var stats = EffectiveStats(r, out _, out _, out var note);
             if (stats == null)
             {
-                _missionMacroError = "Nicht eingeloggt.";
+                _missionMacroError = Loc.NotLoggedInMainWindow;
                 return;
             }
             if (note.Length > 0 && !_missionMacroNote.Contains(note))
@@ -1141,7 +1140,7 @@ public sealed class MainWindow : Window, IDisposable
         var missionName = m.Name.Trim();
         _missionMacroTask = Task.Run(() =>
         {
-            using var _ = _solver.Track($"Makros für {missionName}");
+            using var _ = _solver.Track(string.Format(Loc.MacrosFor, missionName));
             var list = new List<MissionMacro>();
             var mainTotal = crafts.Where(x => x.Craft.IsMain).Sum(x => Math.Max(1, x.Craft.Quantity));
             var mainDone = 0;
@@ -1157,14 +1156,14 @@ public sealed class MainWindow : Window, IDisposable
                         charges -= used;
                         mainDone++;
                     }
-                    var title = craft.IsMain ? $"{recipe.ItemName} – Stück {i + 1}" : $"Vorprodukt: {recipe.ItemName}";
+                    var title = craft.IsMain ? string.Format(Loc.MissionItem, recipe.ItemName, i + 1) : string.Format(Loc.ComponentMainWindow, recipe.ItemName);
                     var last = list.Count > 0 ? list[^1] : null;
                     if (last != null && last.Recipe.RowId == recipe.RowId && last.Plan.Actions.SequenceEqual(plan.Actions))
                     {
-                        list[^1] = last with { Title = $"{recipe.ItemName} – Stück {last.Title.Split("Stück ")[^1].Split('–')[0]}–{i + 1}" };
+                        list[^1] = last with { Title = string.Format(Loc.MissionRange, recipe.ItemName, last.FirstPiece, i + 1) };
                         continue;
                     }
-                    list.Add(new MissionMacro(title, recipe, plan, MacroGenerator.Generate(plan.Actions, recipe.JobId, _config), used));
+                    list.Add(new MissionMacro(i + 1, title, recipe, plan, MacroGenerator.Generate(plan.Actions, recipe.JobId, _config), used));
                 }
             }
             return list;
@@ -1179,7 +1178,7 @@ public sealed class MainWindow : Window, IDisposable
         {
             _missionMacroTask = null;
             if (task.IsFaulted)
-                _missionMacroError = task.Exception?.InnerException?.Message ?? "Fehler";
+                _missionMacroError = task.Exception?.InnerException?.Message ?? Loc.Error;
             else if (!task.IsCanceled)
                 _missionMacros = task.Result;
         }
@@ -1204,7 +1203,7 @@ public sealed class MainWindow : Window, IDisposable
             var w = Math.Min(ImGui.GetContentRegionAvail().X - Ui.S(12), Ui.S(360));
             if (max > 0)
                 Ui.Bar($"mm.{mm.Title}", (float)q / max, new Vector2(w, Ui.S(16)), r.ReachesTargetQuality ? Ui.QualityGold : Ui.Warn, $"{q} / {max} · {100 * q / Math.Max(1, (int)max)} %");
-            var line = $"{r.Steps} Schritte" + (mm.ChargesUsed > 0 ? $" · {mm.ChargesUsed}× {GameData.ActionName(CraftAction.StellarSteadyHand)}" : "");
+            var line = string.Format(Loc.StepsMainWindow, r.Steps) + (mm.ChargesUsed > 0 ? $" · {mm.ChargesUsed}× {GameData.ActionName(CraftAction.StellarSteadyHand)}" : "");
             if (max > 0 && GameData.CosmicScoreText(mm.Recipe.RowId, q, max) is { } score)
                 line += $" · {score}";
             ImGui.TextColored(Ui.Muted, line);
@@ -1212,7 +1211,7 @@ public sealed class MainWindow : Window, IDisposable
             {
                 if (i > 0)
                     ImGui.SameLine();
-                if (Ui.Button($"Makro {i + 1}/{mm.Macros.Count}##{i}", Ui.Muted, 0, FontAwesomeIcon.Copy))
+                if (Ui.Button(string.Format(Loc.Macro, i + 1, mm.Macros.Count, i), Ui.Muted, 0, FontAwesomeIcon.Copy))
                 {
                     ImGui.SetClipboardText(mm.Macros[i]);
                     Anim.Trigger($"mmcopied.{mm.Title}");
@@ -1222,7 +1221,7 @@ public sealed class MainWindow : Window, IDisposable
             if (f > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(Ui.Good with { W = Math.Min(1, f * 2) }, "kopiert!");
+                ImGui.TextColored(Ui.Good with { W = Math.Min(1, f * 2) }, Loc.Copied);
             }
             ImGui.PopID();
         }
@@ -1249,8 +1248,8 @@ public sealed class MainWindow : Window, IDisposable
 
     private void DrawFoodPage()
     {
-        Ui.BeginCard("food", FontAwesomeIcon.Utensils, "Food, Pots und Handbücher",
-            "Vor jedem Craft wird geprüft, ob der Buff noch aktiv ist und genug Restzeit hat. Wenn nicht, wird er automatisch erneuert.");
+        Ui.BeginCard("food", FontAwesomeIcon.Utensils, Loc.FoodMedicineAndManuals,
+            Loc.BeforeEachCraftBuffsAreRefreshed);
         _consumablesPanel.Draw();
         Ui.EndCard();
     }

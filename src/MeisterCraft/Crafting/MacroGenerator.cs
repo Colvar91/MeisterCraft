@@ -30,8 +30,8 @@ public static class MacroGenerator
             if (config.MacroEcho)
             {
                 lines.Add(m == chunks.Count - 1
-                    ? $"/echo Makro {m + 1}/{chunks.Count}: fertig <se.1>"
-                    : $"/echo Makro {m + 1}/{chunks.Count}: weiter mit Makro {m + 2} <se.1>");
+                    ? string.Format(Loc.EchoMacroCompleteSe, m + 1, chunks.Count)
+                    : string.Format(Loc.EchoMacroCompleteNextMacroSe, m + 1, chunks.Count, m + 2));
             }
             macros.Add(string.Join("\n", lines));
         }

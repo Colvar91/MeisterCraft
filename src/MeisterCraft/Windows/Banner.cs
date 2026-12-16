@@ -141,7 +141,7 @@ internal sealed class Banner : IDisposable
         {
             var a = Math.Clamp((expand - 0.3f) / 0.7f, 0, 1);
             var y = titleY + titleSize.Y + Ui.S(4);
-            Ui.ShadowText(dl, new Vector2(textX, y), Ui.Col(new Vector4(0.9f, 0.91f, 0.96f, 0.85f * a)), "Exakter Crafting-Solver · 100 % Qualität · Cosmic Exploration", 0.5f * a);
+            Ui.ShadowText(dl, new Vector2(textX, y), Ui.Col(new Vector4(0.9f, 0.91f, 0.96f, 0.85f * a)), Loc.CraftingSolverMacrosCosmicExploration, 0.5f * a);
             if (info.Stats != null)
                 Ui.ShadowText(dl, new Vector2(textX, y + ImGui.GetTextLineHeight() + Ui.S(3)), Ui.Col(accent, 0.9f * a), info.Stats, 0.5f * a);
         }
@@ -179,7 +179,7 @@ internal sealed class Banner : IDisposable
             clicked = ImGui.InvisibleButton("##bannerStatus", pillSize, ImGuiButtonFlags.None);
             var hv = Anim.To("banner.pill", ImGui.IsItemHovered() ? 1f : 0f, 12f);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Fortschrittsfenster öffnen");
+                ImGui.SetTooltip(Loc.OpenProgressWindow);
             dl.AddRectFilled(pillPos, pillPos + pillSize, Ui.Col(new Vector4(0.03f, 0.03f, 0.07f, 0.55f + 0.2f * hv)), pillSize.Y / 2);
             dl.AddRect(pillPos, pillPos + pillSize, Ui.Col(info.StatusColor, 0.45f + 0.4f * hv), pillSize.Y / 2, ImDrawFlags.None, Ui.S(1));
             var dot = pillPos + new Vector2(Ui.S(13), pillSize.Y / 2);
@@ -205,7 +205,7 @@ internal sealed class Banner : IDisposable
         }
         ImGui.SetCursorScreenPos(new Vector2(right - toggleSize, p0.Y + Ui.S(8)));
         if (Ui.IconButton("bannerToggle", compact ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronUp,
-                compact ? "Banner vergrößern" : "Banner verkleinern", new Vector4(0.9f, 0.9f, 0.95f, 1f), toggleSize))
+                compact ? Loc.ExpandBanner : Loc.CollapseBanner, new Vector4(0.9f, 0.9f, 0.95f, 1f), toggleSize))
             compact = !compact;
 
         // reserve the space: the content below starts right under the banner

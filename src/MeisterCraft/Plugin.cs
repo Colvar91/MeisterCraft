@@ -15,6 +15,9 @@ public sealed class Plugin : IDalamudPlugin
     private const string CommandShort = "/mcraft";
 
     private readonly Configuration _config;
+    private readonly CommandInfo _help;
+    private readonly CommandInfo _shortHelp;
+    private UiLanguage _helpLanguage;
     private readonly SolverService _solver;
     private readonly ConsumableManager _consumables;
     private readonly CraftExecutor _executor;
@@ -35,6 +38,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.Create<Svc>();
         _config = pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
+        Localization.Apply(_config.Language);
         _solver = new SolverService(_config);
         _solver.UsePlanFile(Path.Combine(pluginInterface.GetPluginConfigDirectory(), "rotations.json"));
         _consumables = new ConsumableManager(_config);
@@ -57,14 +61,11 @@ public sealed class Plugin : IDalamudPlugin
         _windows.AddWindow(_recipeLogOverlay);
         _windows.AddWindow(_shutdown);
 
-        var help = new CommandInfo(OnCommand)
-        {
-            HelpMessage = "Öffnet MeisterCraft. Unterbefehle: stop (anhalten), pause (nach diesem Craft pausieren), start (fortsetzen), clear (Warteschlange leeren), " +
-                          "craft <Anzahl> (gewähltes Rezept aus dem Rezeptbuch craften), mission (aktive Cosmic-Mission abarbeiten), " +
-                          "progress (Fortschrittsfenster), settings (Einstellungen).",
-        };
-        Svc.Commands.AddHandler(Command, help);
-        Svc.Commands.AddHandler(CommandShort, new CommandInfo(OnCommand) { HelpMessage = $"Kurzform von {Command}." });
+        _help = new CommandInfo(OnCommand);
+        _shortHelp = new CommandInfo(OnCommand);
+        UpdateCommandHelp();
+        Svc.Commands.AddHandler(Command, _help);
+        Svc.Commands.AddHandler(CommandShort, _shortHelp);
 
         pluginInterface.UiBuilder.Draw += _windows.Draw;
         pluginInterface.UiBuilder.OpenMainUi += ToggleMain;
@@ -83,7 +84,7 @@ public sealed class Plugin : IDalamudPlugin
             }
             catch (Exception e)
             {
-                Svc.Log.Warning(e, "Vorladen der Spieldaten fehlgeschlagen");
+                Svc.Log.Warning(e, Loc.FailedToPreloadGameData);
             }
         });
     }
@@ -92,8 +93,18 @@ public sealed class Plugin : IDalamudPlugin
 
     private void ToggleSettings() => _settingsWindow.Toggle();
 
+    private void UpdateCommandHelp()
+    {
+        _helpLanguage = UiText.Current;
+        _help.HelpMessage = Loc.CommandHelp;
+        _shortHelp.HelpMessage = string.Format(Loc.AliasFor, Command);
+    }
+
     private void OnFrameworkUpdate(Dalamud.Plugin.Services.IFramework framework)
     {
+        if (_helpLanguage != UiText.Current)
+            UpdateCommandHelp();
+
         // open the progress window when a run starts (also when ICE starts crafting)
         if (_executor.Running && !_wasRunning && _config.ShowProgressWindow)
             _progressWindow.IsOpen = true;
@@ -144,7 +155,7 @@ public sealed class Plugin : IDalamudPlugin
                 var recipeId = GameUi.SelectedRecipeId;
                 if (recipeId == 0)
                 {
-                    Svc.Chat.PrintError("[MeisterCraft] Kein Rezept im Rezeptbuch ausgewählt.");
+                    Svc.Chat.PrintError(Loc.MeisterCraftSelectARecipeInThe);
                     break;
                 }
                 _executor.Enqueue(recipeId, count, JobOrigin.Manual);
@@ -155,7 +166,7 @@ public sealed class Plugin : IDalamudPlugin
                 var mission = CosmicData.GetMission(CosmicData.CurrentMissionId);
                 if (mission == null)
                 {
-                    Svc.Chat.PrintError("[MeisterCraft] Keine Cosmic-Mission aktiv.");
+                    Svc.Chat.PrintError(Loc.MeisterCraftNoActiveCosmicMission);
                     break;
                 }
                 foreach (var c in mission.Crafts.Where(c => c.IsMain))
@@ -171,7 +182,7 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             }
             default:
-                Svc.Chat.PrintError($"[MeisterCraft] Unbekannter Befehl „{sub}“. Möglich: stop, pause, start, clear, craft <Anzahl>, mission, progress, settings.");
+                Svc.Chat.PrintError(string.Format(Loc.MeisterCraftUnknownCommandTryStopPause, sub));
                 break;
         }
     }

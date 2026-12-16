@@ -32,7 +32,7 @@ public sealed class ShutdownWindow : Window, IDisposable
     private int _exitTries;
 
     public ShutdownWindow(CraftExecutor executor)
-        : base("MeisterCraft – Spiel beenden###MeisterCraftShutdown",
+        : base(Loc.ExitTitle,
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.AlwaysAutoResize |
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove)
     {
@@ -62,7 +62,7 @@ public sealed class ShutdownWindow : Window, IDisposable
             {
                 _sawRun = _executor.Running;
                 _iceInRun = false;
-                Chat("Das Spiel wird beendet, sobald alle Crafts abgeschlossen sind.");
+                Chat(Loc.TheGameWillCloseWhenAll);
             }
         }
     }
@@ -77,7 +77,7 @@ public sealed class ShutdownWindow : Window, IDisposable
         _phase = Phase.Idle;
         _armed = false;
         if (announce && wasBusy)
-            Chat("Beenden des Spiels abgebrochen.");
+            Chat(Loc.GameExitCancelled);
     }
 
     // ------------------------------------------------------------------ logic (runs every frame, also with hidden UI)
@@ -90,7 +90,7 @@ public sealed class ShutdownWindow : Window, IDisposable
             _phase = Phase.Idle;
             _sawRun = true;
             _iceInRun = false;
-            Chat("Neue Aufträge: Countdown abgebrochen. Das Spiel wird beendet, wenn auch diese fertig sind.");
+            Chat(Loc.CountdownCancelledForNewOrdersThe);
         }
         switch (_phase)
         {
@@ -130,23 +130,23 @@ public sealed class ShutdownWindow : Window, IDisposable
         _sawRun = false;
         if (_executor.CurrentJob == null && _executor.Run.Skipped > 0)
         {
-            Chat("Nicht alle Aufträge wurden erledigt (übersprungen), das Spiel wird nicht beendet.");
+            Chat(Loc.OrdersWereSkippedTheGameWill);
             return;
         }
         if (_executor.CurrentJob != null || _executor.Run.FinishedAt == null || _executor.LastError != null)
         {
-            Chat("Auftrag angehalten, das Spiel wird nicht beendet. Geht es weiter und wird alles fertig, wird es danach beendet.");
+            Chat(Loc.OrderStoppedTheGameWillStay);
             return;
         }
         if (_iceInRun)
         {
             _armed = false;
-            Chat("ICE steuert das Craften: Das Spiel wird nicht beendet.");
+            Chat(Loc.ICEControlsCraftingTheGameWill);
             return;
         }
         Anim.Set("bar.shutdown", 1f);
         Begin(Phase.Countdown);
-        Chat($"Alle Crafts abgeschlossen. Das Spiel wird in {CountdownSeconds} s beendet. Abbrechen: Knopf im Fenster oder /mcraft stop");
+        Chat(string.Format(Loc.AllCraftsCompleteExitingInS, CountdownSeconds));
     }
 
     /// <summary>True while the character is still in the crafting stance; closes the crafting log (once a second) if asked.</summary>
@@ -169,7 +169,7 @@ public sealed class ShutdownWindow : Window, IDisposable
         {
             if ((DateTime.Now - _phaseStarted).TotalSeconds > 20)
             {
-                Chat("Das Rezeptbuch ließ sich nicht schließen: Das Spiel wird nicht beendet.", true);
+                Chat(Loc.CouldNotCloseTheCraftingLog, true);
                 Cancel(false);
             }
             return;
@@ -185,7 +185,7 @@ public sealed class ShutdownWindow : Window, IDisposable
         if ((DateTime.Now - _exitRequestedAt).TotalSeconds < 5 && GameUi.IsReady("SelectYesno"))
         {
             GameUi.ConfirmYesNo();
-            Chat("Spiel wird beendet");
+            Chat(Loc.ExitingGame);
             _phase = Phase.Idle;
             _armed = false;
             return;
@@ -197,7 +197,7 @@ public sealed class ShutdownWindow : Window, IDisposable
             return;
         if (++_exitTries > 3)
         {
-            Chat("Das Spiel hat das Beenden nicht bestätigt. Bitte von Hand beenden.", true);
+            Chat(Loc.ExitNotConfirmedCloseTheGame, true);
             Cancel(false);
             return;
         }
@@ -226,6 +226,7 @@ public sealed class ShutdownWindow : Window, IDisposable
 
     public override void PreDraw()
     {
+        WindowName = Loc.ExitTitle;
         _theme = Theme.Push();
         var viewport = ImGui.GetMainViewport();
         ImGui.SetNextWindowPos(viewport.Pos + new Vector2(viewport.Size.X / 2, viewport.Size.Y * 0.22f), ImGuiCond.Always, new Vector2(0.5f, 0));
@@ -239,28 +240,28 @@ public sealed class ShutdownWindow : Window, IDisposable
         var full = ImGui.GetContentRegionAvail().X;
         Ui.Icon(FontAwesomeIcon.PowerOff, Ui.Warn);
         ImGui.SameLine();
-        ImGui.TextColored(Ui.Warn, "Alle Crafts abgeschlossen");
+        ImGui.TextColored(Ui.Warn, Loc.AllCraftsComplete);
         ImGui.Spacing();
         if (_phase == Phase.Countdown)
         {
             var left = Math.Max(0, CountdownSeconds - (DateTime.Now - _phaseStarted).TotalSeconds);
-            ImGui.TextUnformatted($"Das Spiel wird in {Math.Ceiling(left):F0} s beendet.");
+            ImGui.TextUnformatted(string.Format(Loc.ExitingGameInS, Math.Ceiling(left)));
             Ui.Bar("shutdown", (float)(left / CountdownSeconds), new Vector2(full, Ui.S(10)), Ui.Warn, "");
         }
         else
         {
             Ui.Spinner(ImGui.GetTextLineHeight() / 2, Ui.Warn);
             ImGui.SameLine();
-            ImGui.TextUnformatted(_phase == Phase.LeavingCraft ? "Schließe das Rezeptbuch" : "Beende das Spiel");
+            ImGui.TextUnformatted(_phase == Phase.LeavingCraft ? Loc.ClosingCraftingLog : Loc.ExitingGameShutdownWindow);
         }
         ImGui.Spacing();
         var half = (full - Ui.S(8)) / 2;
-        if (Ui.Button("Abbrechen##cancel", Ui.Good, _phase == Phase.Countdown ? half : full, FontAwesomeIcon.Times))
+        if (Ui.Button(Loc.CancelCancel, Ui.Good, _phase == Phase.Countdown ? half : full, FontAwesomeIcon.Times))
             Cancel();
         if (_phase == Phase.Countdown)
         {
             ImGui.SameLine(0, Ui.S(8));
-            if (Ui.Button("Jetzt beenden##now", Ui.Bad, half, FontAwesomeIcon.PowerOff))
+            if (Ui.Button(Loc.ExitNow, Ui.Bad, half, FontAwesomeIcon.PowerOff))
                 Begin(Phase.LeavingCraft);
         }
     }

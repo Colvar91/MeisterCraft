@@ -1,21 +1,22 @@
 MeisterCraft
 ============
 
-Der Crafting-Simulator und -Solver (src/MeisterCraft.Solver) ist eine C#-Portierung von
-raphael-rs (https://github.com/KonaeAkira/raphael-rs), Copyright KonaeAkira und Mitwirkende,
-lizenziert unter der Apache License, Version 2.0 (siehe LICENSE-APACHE-2.0.txt).
+The crafting simulator and solver (src/MeisterCraft.Solver) are a C# port of
+raphael-rs (https://github.com/KonaeAkira/raphael-rs), copyright KonaeAkira and
+contributors. Licensed under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0.txt).
 
-Änderungen gegenüber raphael-rs: Übersetzung nach C#, eigene Datenstrukturen (gepackte
-Pareto-Fronten, threadsichere Tabellen), parallele Vorberechnung und Suche, Neuberechnung
-mitten im Craft, Kombination "Standard- + Fortgeschrittene Berührung" nach "Einfache Berührung",
-Schranken-Abfrage und "muss schlagen"-Suche für Entscheidungen unter Sonderzuständen.
+Changes from raphael-rs include translation to C#, custom data structures
+(packed Pareto fronts and thread-safe tables), parallel precomputation and search,
+mid-craft recalculation, the Standard Touch and Advanced Touch combo after Basic
+Touch, bounds queries and a search for solutions that must beat a given score
+when choosing actions under special conditions.
 
-Die Referenzwerte in tests/MeisterCraft.DataCheck und tests/MeisterCraft.Solver.Tests stammen
-aus den Tests von raphael-rs (Apache-2.0).
+The reference values in tests/MeisterCraft.DataCheck and tests/MeisterCraft.Solver.Tests
+come from the raphael-rs tests (Apache-2.0).
 
-Die Schnittstellennamen für Ice's Cosmic Exploration (Artisan-IPC: "Artisan.CraftItem",
-"Artisan.IsBusy", …) wurden übernommen, damit ICE MeisterCraft ansprechen kann; es wurde kein
-Code von Artisan übernommen.
+The interface names for Ice's Cosmic Exploration (Artisan IPC, including
+"Artisan.CraftItem" and "Artisan.IsBusy") allow ICE to communicate with MeisterCraft.
+No code from Artisan was copied.
 
-FINAL FANTASY XIV © SQUARE ENIX CO., LTD. Alle Rechte vorbehalten. MeisterCraft ist ein
-inoffizielles Drittanbieter-Werkzeug und steht in keiner Verbindung zu Square Enix.
+FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All rights reserved. MeisterCraft is
+an unofficial third-party tool and is not affiliated with Square Enix.

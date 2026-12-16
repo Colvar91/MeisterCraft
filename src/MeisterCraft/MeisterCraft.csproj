@@ -1,8 +1,8 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
 
   <PropertyGroup>
-    <Version>1.0.0.0</Version>
-    <Description>Exakter Crafting-Solver (100 % Qualität) mit Makro-Erzeugung, Buff-Food/Pot-Automatik, Rezeptketten und Cosmic-Exploration-Unterstützung (ICE-kompatibel).</Description>
+    <Version>1.1.0.0</Version>
+    <Description>Crafting rotations, macros, batch orders and Cosmic Exploration for FFXIV.</Description>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

@@ -68,6 +68,7 @@ public static class GameData
     private static List<RecipeInfo>? _allRecipes;
     private static Dictionary<(SolverAction, uint), (uint Id, string Name, uint Icon)>? _actions;
     private static List<ConsumableItem>? _consumables;
+    private static UiLanguage _consumableLanguage;
     private static readonly Lock InitLock = new();
 
     /// <summary>Game data read directly from the game folder, for checks outside of the game (null in the plugin).</summary>
@@ -330,7 +331,9 @@ public static class GameData
     {
         lock (InitLock)
         {
-            if (_consumables != null)
+            // The bonus summaries use the UI language, unlike the item names.
+            var language = UiText.Current;
+            if (_consumables != null && _consumableLanguage == language)
                 return _consumables;
             var list = new List<ConsumableItem>();
             foreach (var item in Sheet<Item>())
@@ -353,11 +356,12 @@ public static class GameData
                 {
                     // crafting/gathering manuals and squadron manuals
                     if (data0 is 300 or 301 or 1751 or 5329)
-                        list.Add(new ConsumableItem(item.RowId, item.Name.ExtractText(), false, ManualStatuses, "EXP-Bonus", ConsumableKind.Manual));
+                        list.Add(new ConsumableItem(item.RowId, item.Name.ExtractText(), false, ManualStatuses, Loc.EXPBonus, ConsumableKind.Manual));
                     else if (data0 is 2291 or 2292 or 2293 or 2294)
-                        list.Add(new ConsumableItem(item.RowId, item.Name.ExtractText(), false, SquadronManualStatuses, "Staffel-Handbuch", ConsumableKind.SquadronManual));
+                        list.Add(new ConsumableItem(item.RowId, item.Name.ExtractText(), false, SquadronManualStatuses, Loc.SquadronManual, ConsumableKind.SquadronManual));
                 }
             }
+            _consumableLanguage = language;
             _consumables = list;
             return list;
         }
@@ -374,15 +378,15 @@ public static class GameData
         {
             var name = p.BaseParam.RowId switch
             {
-                BaseParamCraftsmanship => "Kunstfertigkeit",
-                BaseParamControl => "Kontrolle",
-                BaseParamCp => "CP",
+                BaseParamCraftsmanship => Loc.Craftsmanship,
+                BaseParamControl => Loc.Control,
+                BaseParamCp => Loc.CP,
                 _ => null,
             };
             if (name == null)
                 continue;
             parts.Add(p.IsRelative
-                ? $"{name} +{(canBeHq ? p.ValueHQ : p.Value)}% (max {(canBeHq ? p.MaxHQ : p.Max)})"
+                ? string.Format(Loc.Max, name, (canBeHq ? p.ValueHQ : p.Value), (canBeHq ? p.MaxHQ : p.Max))
                 : $"{name} +{(canBeHq ? p.ValueHQ : p.Value)}");
         }
         return parts.Count == 0 ? null : string.Join(", ", parts);
@@ -457,13 +461,13 @@ public static class GameData
     {
         if (CosmicScoreTiers(recipeId) is not { } t || CosmicScoreTier(recipeId, quality, maxQuality) is not { } tier)
             return null;
-        var text = tier == 0 ? $"unter Punktestufe 1 (ab {t.Low} %)" : $"Punktestufe {tier}/3";
+        var text = tier == 0 ? string.Format(Loc.BelowTierRequired, t.Low) : string.Format(Loc.ScoreTier, tier);
         if (quality >= maxQuality)
-            return text + " · volle Punktzahl";
+            return text + Loc.FullScore;
         if (tier == 3)
-            return text + " · volle Punktzahl erst bei 100 %";
+            return text + Loc.FullScoreRequires;
         var next = tier == 0 ? t.Low : tier == 1 ? t.Mid : t.High;
-        return tier == 0 ? text : text + $" · Stufe {tier + 1} ab {next} % ({TierQuality(next, maxQuality)})";
+        return tier == 0 ? text : text + string.Format(Loc.TierAt, tier + 1, next, TierQuality(next, maxQuality));
     }
 
     /// <summary>Icon id of an item (0 if unknown).</summary>

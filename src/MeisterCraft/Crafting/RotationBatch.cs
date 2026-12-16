@@ -175,8 +175,8 @@ public sealed class RotationBatch : IDisposable
         Started = DateTime.Now;
         _cts = new CancellationTokenSource();
         _phase = Phase.Switching;
-        _status = "Startet";
-        Svc.Log.Info($"Rotationen für alle Rezepte: Start ({(allJobs ? $"{_jobs.Count} Jobs" : GameData.JobAbbreviation(stats.JobId))}).");
+        _status = Loc.StartingRotationBatch;
+        Svc.Log.Info(string.Format(Loc.BatchSolveStarted, (allJobs ? string.Format(Loc.Jobs, _jobs.Count) : GameData.JobAbbreviation(stats.JobId))));
         return true;
     }
 
@@ -201,7 +201,7 @@ public sealed class RotationBatch : IDisposable
             if (!_paused)
             {
                 _statusBeforePause = _status;
-                _status = "Pausiert – MeisterCraft craftet gerade.";
+                _status = Loc.PausedWhileMeisterCraftCrafts;
                 _paused = true;
             }
             return;
@@ -246,7 +246,7 @@ public sealed class RotationBatch : IDisposable
         var stats = PlayerStats.Current(_config);
         if (stats == null || GameUi.IsBusyElsewhere)
         {
-            _status = "Warte (Kampf, Ladebildschirm, Reittier)";
+            _status = Loc.WaitingForCombatLoadingOrDismount;
             _nextStep = DateTime.Now.AddMilliseconds(500);
             return;
         }
@@ -256,29 +256,29 @@ public sealed class RotationBatch : IDisposable
             _phase = Phase.Settling;
             _lastStats = null;
             _nextStep = DateTime.Now.AddMilliseconds(_attempts > 0 ? 2000 : 0);
-            _status = $"Lese Werte von {GameData.JobAbbreviation(job)}";
+            _status = string.Format(Loc.ReadingStatsFor, GameData.JobAbbreviation(job));
             return;
         }
         if (++_attempts > 10)
         {
-            SkipJob(job, "der Jobwechsel hat nicht geklappt");
+            SkipJob(job, Loc.JobChangeFailed);
             return;
         }
         if (GameUi.IsCraftingStance)
         {
             GameUi.CloseCraftingLog();
-            _status = "Schließe Rezeptbuch für den Jobwechsel";
+            _status = Loc.ClosingCraftingLogToSwitchJobs;
             _nextStep = DateTime.Now.AddMilliseconds(1000);
             return;
         }
         var gearset = GameUi.FindGearset(job);
         if (gearset < 0)
         {
-            SkipJob(job, "kein Ausrüstungsset");
+            SkipJob(job, Loc.NoGearSet);
             return;
         }
         GameUi.EquipGearset(gearset);
-        _status = $"Wechsle zu {GameData.JobAbbreviation(job)}";
+        _status = string.Format(Loc.SwitchingTo, GameData.JobAbbreviation(job));
         _nextStep = DateTime.Now.AddMilliseconds(1500);
     }
 
@@ -303,7 +303,7 @@ public sealed class RotationBatch : IDisposable
         _total = recipes.Count;
         _done = _solved = _cached = _failed = 0;
         _status = effective.ToString();
-        Svc.Log.Info($"Rotationen für alle Rezepte: {recipes.Count} Rezepte für {effective}.");
+        Svc.Log.Info(string.Format(Loc.BatchSolveRecipesFor, recipes.Count, effective));
         var token = _cts!.Token;
         _task = Task.Run(() => SolveAll(recipes, effective, token), token);
         _phase = Phase.Solving;
@@ -330,7 +330,7 @@ public sealed class RotationBatch : IDisposable
             return;
         }
         GameUi.EquipGearset(gearset);
-        _status = $"Zurück zu {GameData.JobAbbreviation(_originalJob)}";
+        _status = string.Format(Loc.ReturningTo, GameData.JobAbbreviation(_originalJob));
         _nextStep = DateTime.Now.AddMilliseconds(1500);
     }
 
@@ -348,7 +348,7 @@ public sealed class RotationBatch : IDisposable
     {
         SumUp();
         if (_task is { IsFaulted: true } t)
-            Svc.Log.Warning(t.Exception, "Rotationen für alle Rezepte: Fehler");
+            Svc.Log.Warning(t.Exception, Loc.BatchSolveFailed);
         _task = null;
         _jobIndex++;
         _attempts = 0;
@@ -358,31 +358,34 @@ public sealed class RotationBatch : IDisposable
     private void SkipJob(uint job, string reason)
     {
         lock (_lock)
-            _notes.Add($"{GameData.JobAbbreviation(job)} übersprungen: {reason}.");
-        Svc.Log.Info($"Rotationen für alle Rezepte: {GameData.JobAbbreviation(job)} übersprungen ({reason}).");
+            _notes.Add(string.Format(Loc.SkippedRotationBatch, GameData.JobAbbreviation(job), reason));
+        Svc.Log.Info(string.Format(Loc.BatchSolveSkipped, GameData.JobAbbreviation(job), reason));
         _jobIndex++;
         _attempts = 0;
         _phase = Phase.Switching;
     }
 
+    public bool WasStopped { get; private set; }
+
     private void Finish(bool stopped)
     {
+        WasStopped = stopped;
         SumUp();
         _phase = Phase.Idle;
         _paused = false;
         _current = "";
         _status = "";
         var elapsed = DateTime.Now - Started;
-        LastSummary = (stopped ? "Gestoppt" : "Fertig") +
-                      $" nach {FormatDuration(elapsed)}: {_sumDone:N0} Rezepte – {_sumSolved:N0} neu berechnet, {_sumCached:N0} schon gespeichert" +
-                      (_sumFailed > 0 ? $", {_sumFailed:N0} mit deinen Werten nicht machbar." : ".");
-        Svc.Log.Info($"Rotationen für alle Rezepte: {LastSummary}");
+        LastSummary = (stopped ? Loc.Stopped : Loc.DoneRotationBatch) +
+                      string.Format(Loc.BatchSummary, FormatDuration(elapsed), _sumDone, _sumSolved, _sumCached) +
+                      (_sumFailed > 0 ? string.Format(Loc.ImpossibleWithCurrentStats, _sumFailed) : ".");
+        Svc.Log.Info(string.Format(Loc.BatchSolve, LastSummary));
         if (_config.ChatMessages)
-            Svc.Chat.Print($"[MeisterCraft] Rotationen für alle Rezepte: {LastSummary}");
+            Svc.Chat.Print(string.Format(Loc.MeisterCraftBatchSolve, LastSummary));
     }
 
     private static string FormatDuration(TimeSpan t) =>
-        t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes:00} min" : t.TotalMinutes >= 1 ? $"{t.Minutes} min {t.Seconds:00} s" : $"{t.Seconds} s";
+        t.TotalHours >= 1 ? string.Format(Loc.HMin, (int)t.TotalHours, t.Minutes) : t.TotalMinutes >= 1 ? string.Format(Loc.MinS, t.Minutes, t.Seconds) : string.Format(Loc.S, t.Seconds);
 
     // ------------------------------------------------------------------ worker
 
@@ -407,7 +410,7 @@ public sealed class RotationBatch : IDisposable
                 {
                     _currentStarted = DateTime.Now;
                     _current = recipe.ItemName;
-                    using (_solver.Track($"Alle Rezepte: {recipe.ItemName} ({_done + 1}/{_total})"))
+                    using (_solver.Track(string.Format(Loc.AllRecipes, recipe.ItemName, _done + 1, _total)))
                         _solver.Solve(settings, token);
                     Interlocked.Increment(ref _solved);
                 }
@@ -423,7 +426,7 @@ public sealed class RotationBatch : IDisposable
             catch (Exception e)
             {
                 Interlocked.Increment(ref _failed);
-                Svc.Log.Warning(e, $"Rotationen für alle Rezepte: {recipe.ItemName} fehlgeschlagen");
+                Svc.Log.Warning(e, string.Format(Loc.BatchSolveFailedFor, recipe.ItemName));
             }
             finally
             {

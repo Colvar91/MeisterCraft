@@ -9,6 +9,10 @@ using MeisterCraft.Data;
 using MeisterCraft.Game;
 using MeisterCraft.Solver.Simulation;
 
+LocalizationCheck.Run();
+if (args is ["--localization"])
+    return 0;
+
 var sqpack = args.Length > 0 ? args[0] : DefaultSqpack();
 var english = new Lumina.GameData(sqpack, new LuminaOptions { DefaultExcelLanguage = Language.English, PanicOnSheetChecksumMismatch = false });
 GameData.OfflineData = english;

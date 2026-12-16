@@ -37,7 +37,7 @@ public sealed class ProgressWindow : Window, IDisposable
 
     public ProgressWindow(Configuration config, CraftExecutor executor, SolverService solver, ConsumableManager consumables, Action openMain,
         ShutdownWindow shutdown)
-        : base("MeisterCraft – Fortschritt###MeisterCraftProgress",
+        : base(Loc.ProgressTitle,
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse |
             ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoCollapse)
     {
@@ -59,6 +59,7 @@ public sealed class ProgressWindow : Window, IDisposable
 
     public override void PreDraw()
     {
+        WindowName = Loc.ProgressTitle;
         _theme = Theme.Push();
         var viewport = ImGui.GetMainViewport();
         if (_width <= 0)
@@ -184,12 +185,12 @@ public sealed class ProgressWindow : Window, IDisposable
         Ui.ItemIcon(job.Recipe.ItemId, icon);
         ImGui.SameLine();
         var finished = _executor.CurrentJob == null;
-        var (text, color, pulse) = finished ? ("Fertig", Ui.Good, false)
+        var (text, color, pulse) = finished ? (Loc.DoneRotationBatch, Ui.Good, false)
             : _executor.Running
-            ? (_executor.PauseRequested ? "Pausiert nach diesem Craft" : "Läuft", _executor.PauseRequested ? Ui.Warn : Ui.Good, true)
-            : _executor.LastError != null ? ("Angehalten", Ui.Bad, false)
-            : ("Pausiert", Ui.Warn, false);
-        var statusText = job.Parent != null ? $"{text} · Vorprodukt" : $"{text} · {job.Recipe.JobAbbreviation}";
+            ? (_executor.PauseRequested ? Loc.PausingAfterThisCraft : Loc.Running, _executor.PauseRequested ? Ui.Warn : Ui.Good, true)
+            : _executor.LastError != null ? (Loc.Halted, Ui.Bad, false)
+            : (Loc.PausedCraftExecutor, Ui.Warn, false);
+        var statusText = job.Parent != null ? string.Format(Loc.ComponentProgressWindow, text) : $"{text} · {job.Recipe.JobAbbreviation}";
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var gripWidth = Ui.IconSize(FontAwesomeIcon.ArrowsAlt).X + Ui.S(8);
         var buttonsWidth = gripWidth + Ui.S(4) + buttons * btn + (buttons - 1) * Ui.S(4);
@@ -203,7 +204,7 @@ public sealed class ProgressWindow : Window, IDisposable
         ImGui.TextUnformatted(job.Recipe.ItemName);
         ImGui.PopTextWrapPos();
         if (ImGui.IsItemHovered() && job.Parent != null)
-            ImGui.SetTooltip($"Vorprodukt für {job.Parent.Recipe.ItemName}");
+            ImGui.SetTooltip(string.Format(Loc.ComponentFor, job.Parent.Recipe.ItemName));
         Ui.Dot(color, pulse);
         ImGui.SameLine();
         ImGui.TextColored(color, statusText);
@@ -222,23 +223,23 @@ public sealed class ProgressWindow : Window, IDisposable
         else if (_executor.Running)
         {
             ImGui.BeginDisabled(_executor.PauseRequested);
-            if (Ui.IconButton("pause", FontAwesomeIcon.Pause, "Nach diesem Craft pausieren", Ui.Warn, btn))
+            if (Ui.IconButton("pause", FontAwesomeIcon.Pause, Loc.PauseAfterThisCraftProgressWindow, Ui.Warn, btn))
                 _executor.PauseAfterCurrentCraft();
             ImGui.EndDisabled();
             ImGui.SameLine(0, Ui.S(4));
-            if (Ui.IconButton("stop", FontAwesomeIcon.Stop, "Sofort anhalten", Ui.Bad, btn))
+            if (Ui.IconButton("stop", FontAwesomeIcon.Stop, Loc.StopNow, Ui.Bad, btn))
                 _executor.Stop();
         }
         else
         {
-            if (Ui.IconButton("resume", FontAwesomeIcon.Play, "Fortsetzen", Ui.Good, btn))
+            if (Ui.IconButton("resume", FontAwesomeIcon.Play, Loc.Resume, Ui.Good, btn))
                 _executor.Start();
             ImGui.SameLine(0, Ui.S(4));
-            if (Ui.IconButton("clear", FontAwesomeIcon.Trash, "Warteschlange leeren", Ui.Bad, btn))
+            if (Ui.IconButton("clear", FontAwesomeIcon.Trash, Loc.ClearQueue, Ui.Bad, btn))
                 _executor.Stop(true);
         }
         ImGui.SameLine(0, Ui.S(4));
-        if (Ui.IconButton("main", FontAwesomeIcon.ExternalLinkAlt, "MeisterCraft-Hauptfenster öffnen", Ui.Muted, btn))
+        if (Ui.IconButton("main", FontAwesomeIcon.ExternalLinkAlt, Loc.OpenMeisterCraft, Ui.Muted, btn))
             _openMain();
         ImGui.SetCursorPosY(Math.Max(ImGui.GetCursorPosY(), y + icon + Ui.S(4)));
     }
@@ -250,10 +251,10 @@ public sealed class ProgressWindow : Window, IDisposable
         var done = _executor.DisplayDone(job);
         var pct = job.Total > 0 ? 100 * done / job.Total : 0;
         Ui.Bar("job", job.Total > 0 ? (float)done / job.Total : 0, new Vector2(width, Ui.S(20)), Ui.Accent,
-            $"{done} / {job.Total} Crafts · {pct} %", _executor.Running, Anim.Flash("progress.flash"));
+            string.Format(Loc.CraftsProgressWindow, done, job.Total, pct), _executor.Running, Anim.Flash("progress.flash"));
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip((job.Recipe.AmountResult > 1 ? $"{job.Done * job.Recipe.AmountResult} Stück hergestellt\n" : "") +
-                             $"{job.AtTarget}× Zielqualität" + (job.Failed > 0 ? $"\n{job.Failed}× fehlgeschlagen" : ""));
+            ImGui.SetTooltip((job.Recipe.AmountResult > 1 ? string.Format(Loc.ItemsCrafted, job.Done * job.Recipe.AmountResult) : "") +
+                             string.Format(Loc.AtTargetQuality, job.AtTarget) + (job.Failed > 0 ? string.Format(Loc.FailedProgressWindow, job.Failed) : ""));
 
         var queue = _executor.Queue;
         if (queue.Count > 1)
@@ -268,7 +269,7 @@ public sealed class ProgressWindow : Window, IDisposable
                 dl.AddRectFilled(p, p + new Vector2(Math.Max(h, width * f), h), Ui.Col(Ui.Brighten(Ui.Accent, -0.2f)), h / 2);
             ImGui.Dummy(new Vector2(width, h));
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"Gesamt {queueDone} / {total} Crafts · {queue.Count(j => j.Remaining > 0)} Aufträge offen");
+                ImGui.SetTooltip(string.Format(Loc.TotalCraftsOrdersLeft, queueDone, total, queue.Count(j => j.Remaining > 0)));
         }
     }
 
@@ -283,18 +284,18 @@ public sealed class ProgressWindow : Window, IDisposable
         ImGui.Spacing();
         var maxP = Math.Max(1, (int)settings.MaxProgress);
         Ui.Bar("craft.progress", Math.Min(1f, (float)state.Progress / maxP), new Vector2(width, h), Ui.ProgressBlue,
-            $"Fortschritt {state.Progress} / {settings.MaxProgress}", _executor.InSynthesis);
+            string.Format(Loc.ProgressProgressWindow, state.Progress, settings.MaxProgress), _executor.InSynthesis);
         if (settings.MaxQuality > 0)
         {
             var q = Math.Min((int)state.Quality, (int)settings.MaxQuality);
             var pct = 100 * q / Math.Max(1, (int)settings.MaxQuality);
             Ui.Bar("craft.quality", (float)q / settings.MaxQuality, new Vector2(width, h), Ui.QualityGold,
-                $"Qualität {q} / {settings.MaxQuality} · {pct} %", _executor.InSynthesis);
+                string.Format(Loc.QualityProgressWindow, q, settings.MaxQuality, pct), _executor.InSynthesis);
         }
         var cond = _executor.CurrentCondition;
         var condText = ConditionText(cond);
-        var durText = $"Haltbarkeit {state.Durability}/{settings.MaxDurability}";
-        var cpText = $"CP {state.Cp}/{settings.MaxCp}";
+        var durText = string.Format(Loc.DurabilityProgressWindow, state.Durability, settings.MaxDurability);
+        var cpText = string.Format(Loc.CPProgressWindow, state.Cp, settings.MaxCp);
         var gap = Ui.S(14);
         var natural = ImGui.GetTextLineHeight() + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(condText, false, -1f).X + gap +
                       ImGui.CalcTextSize(durText, false, -1f).X + gap + ImGui.CalcTextSize(cpText, false, -1f).X;
@@ -320,7 +321,7 @@ public sealed class ProgressWindow : Window, IDisposable
         if (hovered || ImGui.IsItemActive())
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
         if (hovered)
-            ImGui.SetTooltip("Ziehen zum Verschieben");
+            ImGui.SetTooltip(Loc.DragToMove);
         var size = Ui.IconSize(FontAwesomeIcon.ArrowsAlt);
         Ui.DrawIcon(ImGui.GetWindowDrawList(), pos + (new Vector2(width, height) - size) / 2, FontAwesomeIcon.ArrowsAlt,
             Ui.Col(hovered || ImGui.IsItemActive() ? Theme.Ink : Ui.Muted));
@@ -356,8 +357,8 @@ public sealed class ProgressWindow : Window, IDisposable
 
         ImGui.Spacing();
         var width = ImGui.GetContentRegionAvail().X;
-        var caption = running ? "Restzeit" : "Restzeit (pausiert)";
-        var end = running ? $"fertig ca. {now + left:HH:mm}" : "";
+        var caption = running ? Loc.TimeLeft : Loc.TimeLeftPaused;
+        var end = running ? string.Format(Loc.FinishAround, now + left) : "";
         var clock = Countdown(left);
         var dl = ImGui.GetWindowDrawList();
 
@@ -397,9 +398,8 @@ public sealed class ProgressWindow : Window, IDisposable
             dl.AddText(new Vector2(origin.X + width - endW, baseline - textAscent), Ui.Col(Ui.Muted), end);
         ImGui.Dummy(new Vector2(width, rowH));
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip($"Für alle {time.Crafts} Crafts des Auftrags (Vorprodukte eingerechnet).\n" +
-                             $"Geschätzt aus der Rotation, ca. {Countdown(TimeSpan.FromSeconds(perCraft))} pro Craft;\n" +
-                             "gleicht sich mit jedem fertigen Craft an die echte Dauer an.");
+            ImGui.SetTooltip(string.Format(Loc.AllCraftsIncludingComponents, time.Crafts) +
+                             string.Format(Loc.AboutPerCraftBasedOnThe, Countdown(TimeSpan.FromSeconds(perCraft))));
 
         // how much of the order is behind us
         var f = total.TotalSeconds > 0 ? (float)(time.Taken.TotalSeconds / total.TotalSeconds) : 0f;
@@ -409,8 +409,8 @@ public sealed class ProgressWindow : Window, IDisposable
         dl.AddRectFilled(p, p + new Vector2(width, h), Ui.Col(new Vector4(1, 1, 1, 0.08f)), h / 2);
         dl.AddRectFilled(p, p + new Vector2(Math.Max(h, width * shown), h), Ui.Col(Ui.Accent, 0.8f), h / 2);
         ImGui.Dummy(new Vector2(width, h));
-        var detail = $"{time.Crafts} Crafts · ca. {Countdown(TimeSpan.FromSeconds(perCraft))} pro Craft" +
-                     (time.Taken > TimeSpan.Zero ? $" · läuft seit {Countdown(time.Taken)}" : "");
+        var detail = string.Format(Loc.CraftsEach, time.Crafts, Countdown(TimeSpan.FromSeconds(perCraft))) +
+                     (time.Taken > TimeSpan.Zero ? string.Format(Loc.Elapsed, Countdown(time.Taken)) : "");
         Need(ImGui.CalcTextSize(detail, false, -1f).X);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextColored(Ui.Muted, detail);
@@ -489,7 +489,7 @@ public sealed class ProgressWindow : Window, IDisposable
                 dl.AddRect(pos - new Vector2(Ui.S(2), Ui.S(2)), pos + new Vector2(size + Ui.S(2), size + Ui.S(2)),
                     Ui.Col(Ui.Accent, 0.3f + 0.4f * Anim.Pulse(1.2f)), size * 0.22f, ImDrawFlags.None, Ui.S(2));
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip((i == 0 ? "Als Nächstes: " : $"+{i}: ") + GameData.ActionName(next[i], job.Recipe.JobId));
+                ImGui.SetTooltip((i == 0 ? Loc.UpNext : $"+{i}: ") + GameData.ActionName(next[i], job.Recipe.JobId));
         }
     }
 
@@ -497,13 +497,13 @@ public sealed class ProgressWindow : Window, IDisposable
     {
         ImGui.Spacing();
         var items = new List<(FontAwesomeIcon Icon, string Text, Vector4 Color, string Tooltip)>();
-        AddBuff(items, ConsumableSlot.Food, _config.Food, FontAwesomeIcon.Utensils, "Food");
-        AddBuff(items, ConsumableSlot.Potion, _config.Potion, FontAwesomeIcon.Flask, "Pot");
+        AddBuff(items, ConsumableSlot.Food, _config.Food, FontAwesomeIcon.Utensils, Loc.FoodProgressWindow);
+        AddBuff(items, ConsumableSlot.Potion, _config.Potion, FontAwesomeIcon.Flask, Loc.MedicineProgressWindow);
         var gear = GameUi.MinGearCondition();
         items.Add((FontAwesomeIcon.Wrench, $"{gear}%", gear <= _config.RepairThresholdPercent ? Ui.Bad : gear < 40 ? Ui.Warn : Ui.Muted,
-            $"Zustand der Ausrüstung (schlechtestes Teil)\nDunkle Materie: {GameUi.DarkMatterCount} · Freie Inventarplätze: {GameUi.FreeBagSlots}"));
+            string.Format(Loc.LowestGearConditionDarkMatterFree, GameUi.DarkMatterCount, GameUi.FreeBagSlots)));
         if (run.QualityCount > 0)
-            items.Add((FontAwesomeIcon.Star, $"{run.QualitySum / (float)run.QualityCount / 10f:F0}%", Ui.QualityGold, $"Ø Qualität · {run.AtTarget}× Zielqualität"));
+            items.Add((FontAwesomeIcon.Star, $"{run.QualitySum / (float)run.QualityCount / 10f:F0}%", Ui.QualityGold, string.Format(Loc.AvgQualityAtTarget, run.AtTarget)));
 
         // natural widths; spread over the full width when they fit, otherwise wrap into a second line
         var gap = Ui.S(16);
@@ -542,12 +542,12 @@ public sealed class ProgressWindow : Window, IDisposable
             return;
         if (remaining == null)
         {
-            items.Add((icon, "0:00", Ui.Bad, $"{name}: nicht aktiv, wird vor dem nächsten Craft benutzt"));
+            items.Add((icon, "0:00", Ui.Bad, string.Format(Loc.InactiveWillUseBeforeTheNext, name)));
             return;
         }
         var r = remaining.Value;
-        var text = r <= 0 ? "aktiv" : $"{(int)r / 60}:{(int)r % 60:00}";
-        items.Add((icon, text, r <= _config.RefreshThresholdSeconds ? Ui.Warn : Ui.Good, $"{name}: Restzeit {text}"));
+        var text = r <= 0 ? Loc.Active : $"{(int)r / 60}:{(int)r % 60:00}";
+        items.Add((icon, text, r <= _config.RefreshThresholdSeconds ? Ui.Warn : Ui.Good, string.Format(Loc.Left, name, text)));
     }
 
     private void DrawSummary(RunStats run)
@@ -557,30 +557,30 @@ public sealed class ProgressWindow : Window, IDisposable
         Ui.Icon(FontAwesomeIcon.Trophy, Ui.QualityGold);
         ImGui.SameLine();
         var nothing = run.Crafts == 0 && run.Failed == 0 && run.Skipped == 0;
-        ImGui.TextColored(Ui.QualityGold, nothing ? "Keine Aufträge" : run.FinishedAt != null ? "Fertig!" : "Angehalten");
+        ImGui.TextColored(Ui.QualityGold, nothing ? Loc.NoOrders : run.FinishedAt != null ? Loc.DoneProgressWindow : Loc.Halted);
         ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - btn);
         ImGui.SetCursorPosY(y - (btn - ImGui.GetTextLineHeight()) / 2);
-        if (Ui.IconButton("close", FontAwesomeIcon.Times, "Schließen", Ui.Muted, btn))
+        if (Ui.IconButton("close", FontAwesomeIcon.Times, Loc.Close, Ui.Muted, btn))
             IsOpen = false;
         if (nothing)
         {
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-            ImGui.TextColored(Ui.Muted, "Starte einen Auftrag über die Leiste am Rezeptbuch oder im Hauptfenster.");
+            ImGui.TextColored(Ui.Muted, Loc.StartAnOrderFromTheCrafting);
             ImGui.PopTextWrapPos();
             return;
         }
         var end = run.FinishedAt ?? DateTime.Now;
-        ImGui.TextUnformatted($"{run.Crafts} Crafts in {Ui.Duration(end - run.StartedAt)}");
+        ImGui.TextUnformatted(string.Format(Loc.CraftsIn, run.Crafts, Ui.Duration(end - run.StartedAt)));
         if (run.AverageCraftSeconds > 0)
-            ImGui.TextColored(Ui.Muted, $"Ø {Clock(TimeSpan.FromSeconds(run.AverageCraftSeconds))} pro Craft");
+            ImGui.TextColored(Ui.Muted, string.Format(Loc.AvgPerCraft, Clock(TimeSpan.FromSeconds(run.AverageCraftSeconds))));
         var quality = run.QualityCount > 0 ? run.QualitySum / (float)run.QualityCount / 10f : 0;
-        ImGui.TextColored(Ui.Good, $"{run.AtTarget}× Zielqualität" + (run.QualityCount > 0 ? $" · Ø {quality:F0} %" : ""));
+        ImGui.TextColored(Ui.Good, string.Format(Loc.AtTargetQuality, run.AtTarget) + (run.QualityCount > 0 ? string.Format(Loc.Avg, quality) : ""));
         if (run.Failed > 0)
-            ImGui.TextColored(Ui.Bad, $"{run.Failed}× fehlgeschlagen");
+            ImGui.TextColored(Ui.Bad, string.Format(Loc.FailedProgressWindowLabel, run.Failed));
         if (run.LastSkip != null)
         {
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-            ImGui.TextColored(Ui.Warn, $"{run.Skipped} übersprungen, zuletzt: {run.LastSkip}");
+            ImGui.TextColored(Ui.Warn, string.Format(Loc.SkippedLast, run.Skipped, run.LastSkip));
             ImGui.PopTextWrapPos();
         }
         if (_executor.LastError != null)
@@ -595,17 +595,17 @@ public sealed class ProgressWindow : Window, IDisposable
 
     public static string ConditionText(Condition c) => c switch
     {
-        Condition.Normal => "Normal",
-        Condition.Good => "Good",
-        Condition.Excellent => "Excellent",
-        Condition.Poor => "Poor",
-        Condition.Centered => "Centered",
-        Condition.Sturdy => "Sturdy",
-        Condition.Pliant => "Pliant",
-        Condition.Malleable => "Malleable",
-        Condition.Primed => "Primed",
-        Condition.GoodOmen => "Good Omen",
-        Condition.Robust => "Robust",
+        Condition.Normal => Loc.Normal,
+        Condition.Good => Loc.Good,
+        Condition.Excellent => Loc.Excellent,
+        Condition.Poor => Loc.Poor,
+        Condition.Centered => Loc.Centered,
+        Condition.Sturdy => Loc.Sturdy,
+        Condition.Pliant => Loc.Pliant,
+        Condition.Malleable => Loc.Malleable,
+        Condition.Primed => Loc.Primed,
+        Condition.GoodOmen => Loc.GoodOmen,
+        Condition.Robust => Loc.Robust,
         _ => c.ToString(),
     };
 

@@ -26,6 +26,8 @@ public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 1;
 
+    public UiLanguage Language { get; set; } = UiLanguage.Auto;
+
     // ---------------- consumables
     public ConsumableSetting Food { get; set; } = new();
     public ConsumableSetting Potion { get; set; } = new();

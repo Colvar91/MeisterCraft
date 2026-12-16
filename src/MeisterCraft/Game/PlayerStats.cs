@@ -21,8 +21,8 @@ public sealed record CrafterStats(
     public bool IsCrafter => JobId is >= 8 and <= 15;
 
     public override string ToString() =>
-        $"{GameData.JobAbbreviation(JobId)} Lv{Level} · Kunstfertigkeit {Craftsmanship} · Kontrolle {Control} · CP {Cp}" +
-        (Specialist ? " · Spezialist" : "") + (SplendorousTool ? " · Prunk-/Kosmo-Werkzeug" : "");
+        string.Format(Loc.LvCraftsmanshipControlCP, GameData.JobAbbreviation(JobId), Level, Craftsmanship, Control, Cp) +
+        (Specialist ? Loc.Specialist : "") + (SplendorousTool ? Loc.SplendorousCosmicTool : "");
 }
 
 public static unsafe class PlayerStats

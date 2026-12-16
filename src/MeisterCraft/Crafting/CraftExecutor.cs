@@ -59,10 +59,10 @@ public sealed class CraftJob
 
     public string OriginText => Origin switch
     {
-        JobOrigin.Intermediate => "Vorprodukt",
-        JobOrigin.Mission => "Mission",
+        JobOrigin.Intermediate => Loc.Component,
+        JobOrigin.Mission => Loc.Mission,
         JobOrigin.Ice => "ICE",
-        _ => "Manuell",
+        _ => Loc.Manual,
     };
 }
 
@@ -192,7 +192,12 @@ public sealed class CraftExecutor : IDisposable
 
     public bool Running { get; private set; }
     public ExecutorPhase Phase { get; private set; }
-    public string Status { get; private set; } = "Bereit";
+    private string? _status;
+    public string Status
+    {
+        get => _status ?? Loc.Ready;
+        private set => _status = value == Loc.Ready ? null : value;
+    }
     public string? LastError { get; private set; }
     public bool StopRequested { get; private set; }
 
@@ -395,7 +400,7 @@ public sealed class CraftExecutor : IDisposable
         var recipe = GameData.GetRecipe(recipeId);
         if (recipe == null || count <= 0)
         {
-            Svc.Log.Warning($"ICE-Auftrag ignoriert: Rezept {recipeId}, Menge {count}.");
+            Svc.Log.Warning(string.Format(Loc.IgnoredICEOrderForRecipeQuantity, recipeId, count));
             return;
         }
         lock (_lock)
@@ -462,14 +467,14 @@ public sealed class CraftExecutor : IDisposable
         _consumableAttempts.Clear();
         _consumableWarned.Clear();
         if (Phase == ExecutorPhase.Idle)
-            SetPhase(ExecutorPhase.Preparing, "Starte");
+            SetPhase(ExecutorPhase.Preparing, Loc.Starting);
     }
 
     /// <summary>Stops after the current action. A running synthesis is left open (finish it by hand).</summary>
     public void Stop(bool clearQueue = false)
     {
         if (Running || Phase != ExecutorPhase.Idle)
-            Svc.Log.Info($"Gestoppt in Phase {Phase}{(clearQueue ? ", Warteschlange geleert" : "")}.");
+            Svc.Log.Info(string.Format(Loc.StoppedAtPhase, Phase, (clearQueue ? Loc.QueueCleared : "")));
         Running = false;
         StopRequested = clearQueue;
         _solveTask = null;
@@ -480,7 +485,7 @@ public sealed class CraftExecutor : IDisposable
             CraftEndedAt ??= DateTime.Now;
         if (clearQueue)
             ClearQueue();
-        SetPhase(ExecutorPhase.Idle, "Gestoppt");
+        SetPhase(ExecutorPhase.Idle, Loc.Stopped);
     }
 
     /// <summary>Finishes the running synthesis, then pauses (Start continues). Pauses at once between crafts.</summary>
@@ -491,7 +496,7 @@ public sealed class CraftExecutor : IDisposable
         if (InSynthesis || Phase == ExecutorPhase.Finishing)
         {
             PauseRequested = true;
-            Status = "Pausiert nach diesem Craft";
+            Status = Loc.PausingAfterThisCraft;
             return;
         }
         Pause();
@@ -499,12 +504,12 @@ public sealed class CraftExecutor : IDisposable
 
     private void Pause()
     {
-        Svc.Log.Info("Pausiert.");
+        Svc.Log.Info(Loc.Paused);
         PauseRequested = false;
         Running = false;
         _solveTask = null;
-        SetPhase(ExecutorPhase.Idle, "Pausiert");
-        Chat("Pausiert. Mit „Fortsetzen“ geht es weiter.");
+        SetPhase(ExecutorPhase.Idle, Loc.PausedCraftExecutor);
+        Chat(Loc.PausedSelectResumeToContinue);
     }
 
     /// <summary>Called by ICE through "Artisan.SetStopRequest".</summary>
@@ -536,7 +541,7 @@ public sealed class CraftExecutor : IDisposable
         catch (Exception e)
         {
             Svc.Log.Error(e, "CraftExecutor");
-            Fail($"Interner Fehler: {e.Message}");
+            Fail(string.Format(Loc.InternalError, e.Message));
         }
     }
 
@@ -548,7 +553,7 @@ public sealed class CraftExecutor : IDisposable
             case ExecutorPhase.Preparing:
                 if (!Running)
                 {
-                    SetPhase(ExecutorPhase.Idle, "Bereit");
+                    SetPhase(ExecutorPhase.Idle, Loc.Ready);
                     return;
                 }
                 Prepare();
@@ -588,11 +593,11 @@ public sealed class CraftExecutor : IDisposable
                 _queue.RemoveAll(j => j.Remaining == 0);
             Running = false;
             Run.FinishedAt = DateTime.Now;
-            var skipped = Run.Skipped > 0 ? $" {Run.Skipped} übersprungen." : "";
-            SetPhase(ExecutorPhase.Idle, Run.Skipped > 0 ? $"Fertig, {Run.Skipped} übersprungen" : "Alle Aufträge erledigt");
-            Svc.Log.Info($"Warteschlange fertig: {Run.Crafts} Crafts, {Run.Failed} fehlgeschlagen, {Run.Skipped} übersprungen.");
+            var skipped = Run.Skipped > 0 ? string.Format(Loc.Skipped, Run.Skipped) : "";
+            SetPhase(ExecutorPhase.Idle, Run.Skipped > 0 ? string.Format(Loc.DoneSkipped, Run.Skipped) : Loc.AllOrdersComplete);
+            Svc.Log.Info(string.Format(Loc.QueueCompleteCraftsFailedSkipped, Run.Crafts, Run.Failed, Run.Skipped));
             var took = Run.FinishedAt.Value - Run.StartedAt;
-            Chat((Run.Crafts > 0 ? $"Alle Aufträge erledigt: {Run.Crafts} Crafts in {took:h\\:mm\\:ss}, davon {Run.AtTarget}× Zielqualität." : "Alle Aufträge erledigt.") + skipped);
+            Chat((Run.Crafts > 0 ? string.Format(Loc.OrdersFinished, Run.Crafts, took, Run.AtTarget) : Loc.AllOrdersCompleteCraftExecutor) + skipped);
             return;
         }
         var recipe = job.Recipe;
@@ -600,12 +605,12 @@ public sealed class CraftExecutor : IDisposable
         if (GameUi.ReadSynthesis() is { } open)
         {
             if (GameUi.IsExecutingAction)
-                Wait(250, "Warte");
+                Wait(250, Loc.Waiting);
             else if (CanResume(open))
                 Resume(open);
             else
             {
-                const string hint = "Warte auf die offene Synthese – bitte von Hand zu Ende craften.";
+                var hint = Loc.FinishTheOpenSynthesisManuallyTo;
                 if (!_openSynthesisWarned)
                 {
                     _openSynthesisWarned = true;
@@ -628,14 +633,14 @@ public sealed class CraftExecutor : IDisposable
 
         if (GameUi.IsBusyElsewhere)
         {
-            Wait(500, "Warte (Kampf, Ladebildschirm, Reittier)");
+            Wait(500, Loc.WaitingForCombatLoadingOrDismount);
             return;
         }
 
         var stats = PlayerStats.Current(_config);
         if (stats == null)
         {
-            Wait(500, "Warte auf Charakterdaten");
+            Wait(500, Loc.WaitingForCharacterData);
             return;
         }
 
@@ -644,7 +649,7 @@ public sealed class CraftExecutor : IDisposable
             return;
         if (_config.StopWhenInventoryFull && GameUi.FreeBagSlots == 0)
         {
-            Fail("Inventar voll – bitte Platz schaffen und dann fortsetzen.");
+            Fail(Loc.InventoryFullFreeUpSpaceBefore);
             return;
         }
 
@@ -654,28 +659,28 @@ public sealed class CraftExecutor : IDisposable
             if (GameUi.IsCraftingStance)
             {
                 GameUi.CloseCraftingLog();
-                Wait(1000, "Schließe Rezeptbuch für Jobwechsel");
+                Wait(1000, Loc.ClosingCraftingLogToChangeJobs);
                 return;
             }
             if (!_config.AutoSwitchGearset)
             {
-                Fail($"Falscher Job: {recipe.JobAbbreviation} wird benötigt (automatischer Wechsel ist aus).");
+                Fail(string.Format(Loc.SwitchToAutomaticSwitchingIsOff, recipe.JobAbbreviation));
                 return;
             }
             var gearset = GameUi.FindGearset(recipe.JobId);
             if (gearset < 0)
             {
-                Fail($"Kein Ausrüstungsset für {recipe.JobAbbreviation} gefunden.");
+                Fail(string.Format(Loc.NoGearSetFoundFor, recipe.JobAbbreviation));
                 return;
             }
             GameUi.EquipGearset(gearset);
-            Wait(1500, $"Wechsle zu {recipe.JobAbbreviation}");
+            Wait(1500, string.Format(Loc.SwitchingTo, recipe.JobAbbreviation));
             return;
         }
 
         if (!recipe.IsCosmic && stats.Level < recipe.ClassJobLevel)
         {
-            SkipJob(job, $"{recipe.ItemName}: Stufe {recipe.ClassJobLevel} benötigt (du hast {stats.Level}).");
+            SkipJob(job, string.Format(Loc.RequiresLevelCurrentLevel, recipe.ItemName, recipe.ClassJobLevel, stats.Level));
             return;
         }
 
@@ -697,12 +702,12 @@ public sealed class CraftExecutor : IDisposable
             {
                 if (enough)
                     GameUi.AssignMaterials(direct: _materialChecks > 3);
-                Wait(400, enough ? "Wähle Material" : "Prüfe Materialien");
+                Wait(400, enough ? Loc.SelectingMaterials : Loc.CheckingMaterials);
                 return;
             }
             _materialChecks = 0;
             var missing = materials?.Where(m => m.Available < m.Amount).Select(m => $"{GameData.ItemName(m.ItemId)} {m.Available}/{m.Amount}") ?? [];
-            SkipJob(job, $"{recipe.ItemName}: nicht genug Material" + (missing.Any() ? $" ({string.Join(", ", missing)})." : "."));
+            SkipJob(job, string.Format(Loc.InsufficientMaterials, recipe.ItemName) + (missing.Any() ? $" ({string.Join(", ", missing)})." : "."));
             return;
         }
         _materialChecks = 0;
@@ -721,7 +726,7 @@ public sealed class CraftExecutor : IDisposable
                 _initialPlan = null;
                 _initialQuality = iqCosmic;
                 _solveTask = _solver.SolveCosmicAsync(recipe, stats, charges, items, iqCosmic);
-                SetPhase(ExecutorPhase.Solving, $"Berechne Rotation für {recipe.ItemName} (verteile {charges} Ladungen auf {items} Stück)");
+                SetPhase(ExecutorPhase.Solving, string.Format(Loc.SolvingWithChargesAcrossItems, recipe.ItemName, charges, items));
                 return;
             }
         }
@@ -736,8 +741,8 @@ public sealed class CraftExecutor : IDisposable
             _initialPlan = _solver.CachedPlan(settings, iq);
             if (_initialPlan == null)
             {
-                _solveTask = _solver.SolveAsync(settings, SimulationState.Initial(settings, iq), $"Rotation für {recipe.ItemName}");
-                SetPhase(ExecutorPhase.Solving, $"Berechne Rotation für {recipe.ItemName}");
+                _solveTask = _solver.SolveAsync(settings, SimulationState.Initial(settings, iq), string.Format(Loc.RotationFor, recipe.ItemName));
+                SetPhase(ExecutorPhase.Solving, string.Format(Loc.Solving, recipe.ItemName));
                 return;
             }
         }
@@ -749,7 +754,7 @@ public sealed class CraftExecutor : IDisposable
             _solver.WarmUp(settings, SimulationState.Initial(settings, iq));
         if (!GameUi.StartSynthesis())
         {
-            Wait(500, "Starte Synthese");
+            Wait(500, Loc.StartingSynthesis);
             return;
         }
         CraftStartedAt = DateTime.Now;
@@ -757,7 +762,7 @@ public sealed class CraftExecutor : IDisposable
         job.Root.StartedAt ??= CraftStartedAt;
         if (_initialPlan != null)
             job.PlanSeconds = ModelSeconds(_initialPlan.Actions);
-        SetPhase(ExecutorPhase.Starting, $"Starte {recipe.ItemName} ({job.Done + 1}/{job.Total})");
+        SetPhase(ExecutorPhase.Starting, string.Format(Loc.StartingCraftExecutor, recipe.ItemName, job.Done + 1, job.Total));
         _waitUntil = DateTime.Now.AddMilliseconds(300);
     }
 
@@ -783,9 +788,9 @@ public sealed class CraftExecutor : IDisposable
         _planIndex = 0;
         _useActionFailures = 0;
         _solver.Pin(_settings);
-        Svc.Log.Info($"Offene Synthese übernommen: {_craftJob!.Recipe.ItemName}, Schritt {s.Step}.");
-        Chat($"Mache mit der offenen Synthese weiter ({_craftJob.Recipe.ItemName}).");
-        SetPhase(ExecutorPhase.Crafting, "Synthese läuft");
+        Svc.Log.Info(string.Format(Loc.ResumedAtStep, _craftJob!.Recipe.ItemName, s.Step));
+        Chat(string.Format(Loc.ContinuingCurrentSynthesis, _craftJob.Recipe.ItemName));
+        SetPhase(ExecutorPhase.Crafting, Loc.Crafting);
     }
 
     private bool HandleRepair()
@@ -795,13 +800,13 @@ public sealed class CraftExecutor : IDisposable
         {
             if (_repairAttempts > 0)
             {
-                Chat($"Ausrüstung repariert ({condition} %).");
+                Chat(string.Format(Loc.GearRepaired, condition));
                 _repairAttempts = 0;
             }
             if (GameUi.IsReady("Repair"))
             {
                 GameUi.CloseAddon("Repair");
-                Wait(500, "Schließe Reparaturfenster");
+                Wait(500, Loc.ClosingRepairWindow);
                 return false;
             }
             return true;
@@ -813,21 +818,21 @@ public sealed class CraftExecutor : IDisposable
                 _repairWarned = true;
                 GameUi.CloseAddon("Repair");
                 var msg = GameUi.DarkMatterCount == 0
-                    ? $"Ausrüstung bei {condition} %, aber keine Dunkle Materie im Inventar."
-                    : $"Ausrüstung bei {condition} % konnte nicht selbst repariert werden (Stufe zu niedrig?).";
+                    ? string.Format(Loc.GearAtNoDarkMatterIn, condition)
+                    : string.Format(Loc.CouldNotRepairGearAtCheck, condition);
                 if (_config.StopWhenRepairFails)
                 {
-                    Fail(msg + " Angehalten.");
+                    Fail(msg + Loc.StoppedCraftExecutor);
                     return false;
                 }
-                Chat(msg + " Es geht ohne Reparatur weiter.", true);
+                Chat(msg + Loc.ContinuingWithoutRepair, true);
             }
             return true;
         }
         if (GameUi.IsCraftingStance)
         {
             GameUi.CloseCraftingLog();
-            Wait(1200, "Schließe Rezeptbuch für die Reparatur");
+            Wait(1200, Loc.ClosingCraftingLogForRepairs);
             return false;
         }
         if (GameUi.IsReady("SelectYesno"))
@@ -835,12 +840,12 @@ public sealed class CraftExecutor : IDisposable
             // only the confirmation of our own "Repair All" is answered; any other question is the player's
             if ((DateTime.Now - _repairClickedAt).TotalSeconds >= 5)
             {
-                Wait(500, "Warte, bis der offene Dialog beantwortet ist");
+                Wait(500, Loc.WaitingForAResponseToThe);
                 return false;
             }
             _repairClickedAt = default;
             GameUi.ConfirmYesNo();
-            Wait(2500, "Repariere Ausrüstung");
+            Wait(2500, Loc.RepairingGear);
             return false;
         }
         if (GameUi.IsReady("Repair"))
@@ -848,11 +853,11 @@ public sealed class CraftExecutor : IDisposable
             _repairAttempts++;
             _repairClickedAt = DateTime.Now;
             GameUi.ClickRepairAll();
-            Wait(1000, "Repariere Ausrüstung");
+            Wait(1000, Loc.RepairingGear);
             return false;
         }
         GameUi.OpenRepairWindow();
-        Wait(1000, $"Ausrüstung bei {condition} % – öffne Reparatur");
+        Wait(1000, string.Format(Loc.GearAtOpeningRepairs, condition));
         return false;
     }
 
@@ -868,10 +873,10 @@ public sealed class CraftExecutor : IDisposable
                 continue;
             if (_consumableWarned.Add(need.ItemId))
             {
-                Chat(need.InInventory ? $"{need.Name} konnte nicht benutzt werden." : $"{need.Name} ist nicht im Inventar.");
+                Chat(need.InInventory ? string.Format(Loc.CouldNotUse, need.Name) : string.Format(Loc.IsMissingFromInventory, need.Name));
                 if (!_config.ContinueWithoutConsumables)
                 {
-                    Fail($"{need.Name} fehlt – angehalten (Einstellung „Ohne Verbrauchsgüter weitermachen“ ist aus).");
+                    Fail(string.Format(Loc.MissingStoppedBecauseContinuingWithoutConsumables, need.Name));
                     return false;
                 }
             }
@@ -883,18 +888,18 @@ public sealed class CraftExecutor : IDisposable
         if (GameUi.IsCraftingStance)
         {
             GameUi.CloseCraftingLog();
-            Wait(1200, $"Schließe Rezeptbuch, um {usable.Name} zu benutzen");
+            Wait(1200, string.Format(Loc.ClosingCraftingLogToUse, usable.Name));
             return false;
         }
         if (Svc.Condition[ConditionFlag.Crafting] || GameUi.AnimationLock > 0)
         {
-            Wait(250, "Warte");
+            Wait(250, Loc.Waiting);
             return false;
         }
         _consumableAttempts[usable.ItemId] = _consumableAttempts.GetValueOrDefault(usable.ItemId) + 1;
         if (GameUi.UseItem(usable.ItemId, usable.Hq))
-            Chat($"Benutze {usable.Name}.");
-        Wait(2500, $"Benutze {usable.Name}");
+            Chat(string.Format(Loc.Using, usable.Name));
+        Wait(2500, string.Format(Loc.UsingCraftExecutor, usable.Name));
         return false;
     }
 
@@ -920,11 +925,11 @@ public sealed class CraftExecutor : IDisposable
             if (++_openAttempts > 12)
             {
                 _openAttempts = 0;
-                SkipJob(CurrentJob!, $"{recipe.ItemName}: Rezept konnte nicht geöffnet werden.");
+                SkipJob(CurrentJob!, string.Format(Loc.CouldNotOpenRecipeFor, recipe.ItemName));
                 return false;
             }
             GameUi.OpenRecipe(recipe.RowId);
-            Wait(800, $"Öffne Rezept {recipe.ItemName}");
+            Wait(800, string.Format(Loc.OpeningRecipeFor, recipe.ItemName));
             return false;
         }
 
@@ -935,11 +940,11 @@ public sealed class CraftExecutor : IDisposable
             if (++_openAttempts > 12)
             {
                 _openAttempts = 0;
-                SkipJob(CurrentJob!, $"{recipe.ItemName}: Cosmic-Rezeptbuch lässt sich nicht öffnen (Mission angenommen?).");
+                SkipJob(CurrentJob!, string.Format(Loc.CannotOpenTheCosmicCraftingLog, recipe.ItemName));
                 return false;
             }
             GameUi.OpenRecipe(recipe.RowId);
-            Wait(1000, "Öffne Cosmic-Rezeptbuch");
+            Wait(1000, Loc.OpeningCosmicCraftingLog);
             return false;
         }
         _openAttempts = 0;
@@ -951,11 +956,11 @@ public sealed class CraftExecutor : IDisposable
         if (_cosmicIndex >= Math.Max(1, GameUi.RecipeListCount))
         {
             _cosmicIndex = 0;
-            SkipJob(CurrentJob!, $"{recipe.ItemName}: Rezept ist nicht im Cosmic-Rezeptbuch der aktuellen Mission.");
+            SkipJob(CurrentJob!, string.Format(Loc.IsAbsentFromTheCurrentMission, recipe.ItemName));
             return false;
         }
         GameUi.SelectCosmicRecipe(_cosmicIndex++);
-        Wait(300, $"Wähle {recipe.ItemName}");
+        Wait(300, string.Format(Loc.Selecting, recipe.ItemName));
         return false;
     }
 
@@ -980,7 +985,7 @@ public sealed class CraftExecutor : IDisposable
             var index = _queue.IndexOf(job);
             _queue.InsertRange(Math.Max(0, index), added);
         }
-        Chat("Vorprodukte eingeplant: " + string.Join(", ", added.Select(j => $"{j.Total}× {j.Recipe.ItemName}")));
+        Chat(Loc.ComponentsQueued + string.Join(", ", added.Select(j => $"{j.Total}× {j.Recipe.ItemName}")));
         return true;
     }
 
@@ -997,16 +1002,16 @@ public sealed class CraftExecutor : IDisposable
         _solveTask = null;
         if (task.IsFaulted || task.IsCanceled)
         {
-            var msg = task.Exception?.InnerException?.Message ?? "abgebrochen";
-            SkipJob(CurrentJob, $"Keine Lösung: {msg}");
+            var msg = task.Exception?.InnerException?.Message ?? Loc.Cancelled;
+            SkipJob(CurrentJob, string.Format(Loc.NoSolutionCraftExecutor, msg));
             SetPhase(ExecutorPhase.Preparing, "");
             return;
         }
         _initialPlan = task.Result;
         var r = _initialPlan.Result;
-        Svc.Log.Info($"Rotation: {r.Steps} Schritte, Qualität {r.Quality}/{_initialPlan.Settings.MaxQuality}, {r.Elapsed.TotalSeconds:F1} s");
+        Svc.Log.Info(string.Format(Loc.RotationStepsQualityS, r.Steps, r.Quality, _initialPlan.Settings.MaxQuality, r.Elapsed.TotalSeconds));
         if (_initialPlan.Settings.MaxQuality > 0 && !r.ReachesTargetQuality)
-            Chat($"Hinweis: Mit deinen Werten sind höchstens {r.Quality}/{_initialPlan.Settings.MaxQuality} Qualität ({100 * r.Quality / Math.Max(1, (int)_initialPlan.Settings.MaxQuality)} %) möglich.");
+            Chat(string.Format(Loc.YourStatsAllowUpToQuality, r.Quality, _initialPlan.Settings.MaxQuality, 100 * r.Quality / Math.Max(1, (int)_initialPlan.Settings.MaxQuality)));
         SetPhase(ExecutorPhase.Preparing, "");
     }
 
@@ -1023,10 +1028,10 @@ public sealed class CraftExecutor : IDisposable
                 {
                     _startAttempts = 0;
                     var name = _craftJob!.Recipe.ItemName;
-                    SkipJob(_craftJob, $"{name}: Die Synthese ließ sich dreimal nicht starten (Mindestwerte des Rezepts erfüllt?).");
+                    SkipJob(_craftJob, string.Format(Loc.FailedToStartThreeTimesCheck, name));
                     return;
                 }
-                Chat("Die Synthese hat nicht begonnen – neuer Versuch.");
+                Chat(Loc.SynthesisDidNotStartRetrying);
                 SetPhase(ExecutorPhase.Preparing, "");
             }
             return;
@@ -1036,12 +1041,12 @@ public sealed class CraftExecutor : IDisposable
         var settings = _settings!;
         if (s.MaxProgress != settings.MaxProgress || s.MaxDurability != settings.MaxDurability)
         {
-            Svc.Log.Warning($"Rezeptwerte weichen ab: Spiel {s.MaxProgress}/{s.MaxDurability}, berechnet {settings.MaxProgress}/{settings.MaxDurability}");
+            Svc.Log.Warning(string.Format(Loc.RecipeMismatchInGameExpected, s.MaxProgress, s.MaxDurability, settings.MaxProgress, settings.MaxDurability));
             settings = settings with { MaxProgress = (ushort)s.MaxProgress, MaxDurability = (ushort)s.MaxDurability };
             _settings = settings;
         }
         if (s.Quality != _initialQuality)
-            Svc.Log.Info($"Startqualität im Spiel {s.Quality}, berechnet {_initialQuality}.");
+            Svc.Log.Info(string.Format(Loc.InitialQualityInGameExpected, s.Quality, _initialQuality));
         _state = SimulationState.Initial(settings, (ushort)Math.Min(s.Quality, ushort.MaxValue));
         _plan = _initialPlan != null && _initialPlan.Settings == settings ? _initialPlan : null;
         _planIndex = 0;
@@ -1051,7 +1056,7 @@ public sealed class CraftExecutor : IDisposable
         _synthesisErrors = 0;
         _lastStep = s.Step;
         _solver.Pin(settings);
-        SetPhase(ExecutorPhase.Crafting, "Synthese läuft");
+        SetPhase(ExecutorPhase.Crafting, Loc.Crafting);
         if (_config.PrecomputeNextJob)
             PrecomputeNextJob();
     }
@@ -1089,7 +1094,7 @@ public sealed class CraftExecutor : IDisposable
                                                          (j != current || _initialPlan.Result.ReachesTargetQuality))
             .Sum(j => j.Remaining * j.Recipe.AmountResult);
         var hqCounts = PredictHqCounts(recipe, id => GameUi.ItemCount(id, false), id => GameUi.ItemCount(id, true), ProducedHq);
-        var label = $"Vorab: Rotation für {recipe.ItemName}";
+        var label = string.Format(Loc.Precomputing, recipe.ItemName);
 
         if (recipe.IsCosmic)
         {
@@ -1111,8 +1116,8 @@ public sealed class CraftExecutor : IDisposable
                 return;
             _nextJobTask = _solver.SolveAsync(settings, SimulationState.Initial(settings, iq), label);
         }
-        Svc.Log.Info($"Rotation für den nächsten Auftrag ({recipe.ItemName}) wird vorab berechnet.");
-        _nextJobTask.ContinueWith(t => Svc.Log.Info($"Vorabberechnung {recipe.ItemName}: {(t.IsCompletedSuccessfully ? "fertig" : t.Exception?.InnerException?.Message ?? "abgebrochen")}"));
+        Svc.Log.Info(string.Format(Loc.PrecomputingTheNextOrder, recipe.ItemName));
+        _nextJobTask.ContinueWith(t => Svc.Log.Info(string.Format(Loc.PrecomputingCraftExecutor, recipe.ItemName, (t.IsCompletedSuccessfully ? Loc.Done : t.Exception?.InnerException?.Message ?? Loc.Cancelled))));
     }
 
     /// <summary>
@@ -1142,14 +1147,14 @@ public sealed class CraftExecutor : IDisposable
         var synth = GameUi.ReadSynthesis();
         if (synth == null)
         {
-            SetPhase(ExecutorPhase.Finishing, "Synthese beendet");
+            SetPhase(ExecutorPhase.Finishing, Loc.SynthesisComplete);
             return;
         }
         var s = synth.Value;
         SyncState(s);
         if (_state.IsFinal(_settings!))
         {
-            SetPhase(ExecutorPhase.Finishing, "Synthese beendet");
+            SetPhase(ExecutorPhase.Finishing, Loc.SynthesisComplete);
             return;
         }
         _condition = s.Condition;
@@ -1159,13 +1164,13 @@ public sealed class CraftExecutor : IDisposable
         var plan = _plan;
         var index = _planIndex;
         _lastStep = s.Step;
-        var label = $"Nächste Aktion ({condition})";
+        var label = string.Format(Loc.NextAction, condition);
         _decideTask = Task.Run(() =>
         {
             using var _ = _solver.Track(label);
             return _solver.Decide(settings, state, condition, plan, index);
         });
-        SetPhase(ExecutorPhase.Deciding, "Synthese läuft");
+        SetPhase(ExecutorPhase.Deciding, Loc.Crafting);
     }
 
     /// <summary>Takes progress, quality, durability and CP from the game (the simulated buffs are kept).</summary>
@@ -1187,10 +1192,10 @@ public sealed class CraftExecutor : IDisposable
         if (s.Quality != withOther.Quality || s.Quality == withSetting.Quality)
             return; // only clear evidence counts
         var manual = PlayerStats.LearnGoodBonus(_config, other.SplendorousTool);
-        Svc.Log.Info($"\"Good\" gibt mit diesem Werkzeug {(other.SplendorousTool ? "+75" : "+50")} % Qualität (erwartet {withSetting.Quality}, Spiel {s.Quality}).");
-        Chat($"Dein Werkzeug gibt bei „Good“ {(other.SplendorousTool ? "+75" : "+50")} % Qualität. " +
-             (manual ? "„Prunk-/Kosmo-Werkzeug“ steht deshalb wieder auf „Automatisch“, " : "") +
-             "ab jetzt wird damit gerechnet.");
+        Svc.Log.Info(string.Format(Loc.GoodGrantsQualityWithThisTool, (other.SplendorousTool ? "+75" : "+50"), withSetting.Quality, s.Quality));
+        Chat(string.Format(Loc.ThisToolGivesQualityOnGood, (other.SplendorousTool ? "+75" : "+50")) +
+             (manual ? Loc.ToolDetectionWasResetToAuto : "") +
+             Loc.FutureCalculationsWillUseThisValue);
         _settings = other;
         _solver.Pin(other);
         _plan = null;
@@ -1217,8 +1222,8 @@ public sealed class CraftExecutor : IDisposable
         _decideTask = null;
         if (task.IsFaulted || task.IsCanceled)
         {
-            var msg = task.Exception?.InnerException?.Message ?? "abgebrochen";
-            Fail($"Keine weitere Aktion möglich ({msg}). Bitte die Synthese von Hand beenden.");
+            var msg = task.Exception?.InnerException?.Message ?? Loc.Cancelled;
+            Fail(string.Format(Loc.NoFurtherActionPossibleFinishManually, msg));
             return;
         }
         _plan = task.Result;
@@ -1238,10 +1243,10 @@ public sealed class CraftExecutor : IDisposable
         {
             if (++_useActionFailures > 30)
             {
-                Fail($"Aktion „{GameData.ActionName(_pendingAction, jobId)}“ kann nicht ausgeführt werden. Bitte von Hand beenden.");
+                Fail(string.Format(Loc.CannotUseFinishManually, GameData.ActionName(_pendingAction, jobId)));
                 return;
             }
-            SetPhase(ExecutorPhase.Deciding, "Synthese läuft");
+            SetPhase(ExecutorPhase.Deciding, Loc.Crafting);
             _decideTask = Task.FromResult(_plan!);
             _waitUntil = DateTime.Now.AddMilliseconds(100);
             return;
@@ -1287,7 +1292,7 @@ public sealed class CraftExecutor : IDisposable
                 _state = _predicted;
                 _actionPending = false;
                 SyncState(end);
-                SetPhase(ExecutorPhase.Finishing, "Synthese beendet");
+                SetPhase(ExecutorPhase.Finishing, Loc.SynthesisComplete);
             }
             return;
         }
@@ -1301,7 +1306,7 @@ public sealed class CraftExecutor : IDisposable
             {
                 if (++_actionRetries > 3)
                 {
-                    Fail("Das Spiel hat die Aktion nicht ausgeführt. Bitte von Hand beenden.");
+                    Fail(Loc.TheGameDidNotExecuteThe);
                     return;
                 }
                 SendAction();
@@ -1321,7 +1326,7 @@ public sealed class CraftExecutor : IDisposable
         {
             _actionPending = false;
             _state = expected;
-            SetPhase(ExecutorPhase.Finishing, "Synthese beendet");
+            SetPhase(ExecutorPhase.Finishing, Loc.SynthesisComplete);
             return;
         }
         var s = synth.Value;
@@ -1339,14 +1344,14 @@ public sealed class CraftExecutor : IDisposable
         SyncState(s);
         CheckGoodBonus(before, s);
         if (!_state.Equals(expected))
-            Svc.Log.Info($"Zustand weicht ab: erwartet {expected}, Spiel {_state} – plane neu");
+            Svc.Log.Info(string.Format(Loc.StateChangedExpectedGotRecalculating, expected, _state));
         if (gameFinal)
         {
-            SetPhase(ExecutorPhase.Finishing, "Synthese beendet");
+            SetPhase(ExecutorPhase.Finishing, Loc.SynthesisComplete);
             return;
         }
         _planIndex = 1;
-        SetPhase(ExecutorPhase.Crafting, "Synthese läuft");
+        SetPhase(ExecutorPhase.Crafting, Loc.Crafting);
     }
 
     /// <summary>Heart and Soul / Quick Innovation do not advance the step counter: check their buff instead.</summary>
@@ -1420,7 +1425,7 @@ public sealed class CraftExecutor : IDisposable
                     job.AtTarget++;
                     Run.AtTarget++;
                 }
-                var quality = _settings.MaxQuality > 0 ? $" · Qualität {capped}/{_settings.MaxQuality} ({100 * capped / Math.Max(1, (int)_settings.MaxQuality)} %)" : "";
+                var quality = _settings.MaxQuality > 0 ? string.Format(Loc.Quality, capped, _settings.MaxQuality, 100 * capped / Math.Max(1, (int)_settings.MaxQuality)) : "";
                 if (_settings.MaxQuality > 0 && GameData.CosmicScoreText(job.Recipe.RowId, capped, _settings.MaxQuality) is { } score)
                     quality += $" · {score}";
                 if (_config.ChatMessages)
@@ -1430,9 +1435,9 @@ public sealed class CraftExecutor : IDisposable
             {
                 job.Failed++;
                 Run.Failed++;
-                Chat($"✗ {job.Recipe.ItemName} fehlgeschlagen.");
+                Chat(string.Format(Loc.Failed, job.Recipe.ItemName));
                 if (job.Failed >= 3)
-                    SkipJob(job, $"{job.Recipe.ItemName}: dreimal fehlgeschlagen, übersprungen.");
+                    SkipJob(job, string.Format(Loc.FailedThreeTimesSkipped, job.Recipe.ItemName));
             }
         }
         _plan = null;
@@ -1441,7 +1446,7 @@ public sealed class CraftExecutor : IDisposable
             Pause();
             return;
         }
-        SetPhase(Running ? ExecutorPhase.Preparing : ExecutorPhase.Idle, Running ? "" : "Gestoppt");
+        SetPhase(Running ? ExecutorPhase.Preparing : ExecutorPhase.Idle, Running ? "" : Loc.Stopped);
         _waitUntil = DateTime.Now.AddMilliseconds(600);
     }
 
@@ -1449,7 +1454,7 @@ public sealed class CraftExecutor : IDisposable
 
     private void SkipJob(CraftJob? job, string message)
     {
-        Svc.Log.Warning($"Auftrag übersprungen: {message}");
+        Svc.Log.Warning(string.Format(Loc.SkippedOrder, message));
         Chat(message, true);
         Run.Skipped++;
         Run.LastSkip = message;
@@ -1461,7 +1466,7 @@ public sealed class CraftExecutor : IDisposable
 
     private void Fail(string message)
     {
-        Svc.Log.Warning($"Angehalten in Phase {Phase}: {message}");
+        Svc.Log.Warning(string.Format(Loc.HaltedAtPhase, Phase, message));
         if (_openSynthesis)
             _synthesisErrors++;
         Chat(message, true);
@@ -1470,7 +1475,7 @@ public sealed class CraftExecutor : IDisposable
         _solveTask = null;
         _decideTask = null;
         _solver.CancelLookAhead();
-        SetPhase(ExecutorPhase.Idle, "Angehalten");
+        SetPhase(ExecutorPhase.Idle, Loc.Halted);
     }
 
     private void Wait(int ms, string status)

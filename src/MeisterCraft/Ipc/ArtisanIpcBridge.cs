@@ -24,7 +24,8 @@ public sealed class ArtisanIpcBridge : IDisposable
     }
 
     public bool Active { get; private set; }
-    public string StatusText { get; private set; } = "inaktiv";
+    private Func<string> _status = () => Loc.InactiveArtisanIpcBridge;
+    public string StatusText => _status();
     public DateTime LastCall { get; private set; }
     public string LastCallText { get; private set; } = "";
 
@@ -53,13 +54,13 @@ public sealed class ArtisanIpcBridge : IDisposable
         if (!enabled)
         {
             Unregister();
-            StatusText = "ausgeschaltet";
+            _status = () => Loc.Off;
             return;
         }
         if (IsArtisanLoaded)
         {
             Unregister();
-            StatusText = "Artisan ist geladen – ICE nutzt Artisan. Artisan deaktivieren, damit ICE MeisterCraft nutzt.";
+            _status = () => Loc.ArtisanActive;
             return;
         }
         if (Active || _failed)
@@ -68,14 +69,15 @@ public sealed class ArtisanIpcBridge : IDisposable
         {
             Register();
             Active = true;
-            StatusText = "aktiv – ICE crafted über MeisterCraft";
+            _status = () => Loc.IceConnectedStatus;
         }
         catch (Exception e)
         {
             Unregister();
             _failed = true;
-            StatusText = $"Fehler: {e.Message}";
-            Svc.Log.Warning(e, "Artisan-IPC konnte nicht registriert werden");
+            var detail = e.Message;
+            _status = () => string.Format(Loc.ErrorDetail, detail);
+            Svc.Log.Warning(e, Loc.CouldNotRegisterArtisanIPC);
         }
     }
 
@@ -150,12 +152,12 @@ public sealed class ArtisanIpcBridge : IDisposable
             if (busy != _lastBusy)
             {
                 _lastBusy = busy;
-                Svc.Log.Info($"[IPC] IsBusy → {busy} (Phase {_executor.Phase}, {_executor.RemainingCrafts} Crafts offen)");
+                Svc.Log.Info(string.Format(Loc.IPCIsBusyPhaseCraftsLeft, busy, _executor.Phase, _executor.RemainingCrafts));
             }
             return busy;
         });
         Func("GetEnduranceStatus", () => false);
-        Act<bool>("SetEnduranceStatus", on => Note($"SetEnduranceStatus({on}) – ignoriert", true));
+        Act<bool>("SetEnduranceStatus", on => Note(string.Format(Loc.SetEnduranceStatusIgnored, on), true));
         Func("IsListRunning", () => false);
         Func("IsListPaused", () => false);
         Act<bool>("SetListPause", _ => { });

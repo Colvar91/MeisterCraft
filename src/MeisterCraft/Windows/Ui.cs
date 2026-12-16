@@ -59,13 +59,13 @@ internal static class Anim
 /// <summary>Custom drawn, animated widgets in a common style.</summary>
 internal static class Ui
 {
-    public static readonly (string Name, Vector4 Color)[] Accents =
+    public static readonly (Func<string> Name, Vector4 Color)[] Accents =
     [
-        ("Gold", new Vector4(0.96f, 0.76f, 0.32f, 1f)),
-        ("Azur", new Vector4(0.36f, 0.66f, 1.00f, 1f)),
-        ("Smaragd", new Vector4(0.32f, 0.86f, 0.58f, 1f)),
-        ("Violett", new Vector4(0.71f, 0.52f, 1.00f, 1f)),
-        ("Rosé", new Vector4(1.00f, 0.52f, 0.66f, 1f)),
+        (() => Loc.Gold, new Vector4(0.96f, 0.76f, 0.32f, 1f)),
+        (() => Loc.Azure, new Vector4(0.36f, 0.66f, 1.00f, 1f)),
+        (() => Loc.Emerald, new Vector4(0.32f, 0.86f, 0.58f, 1f)),
+        (() => Loc.Violet, new Vector4(0.71f, 0.52f, 1.00f, 1f)),
+        (() => Loc.Rose, new Vector4(1.00f, 0.52f, 0.66f, 1f)),
     ];
 
     public static Vector4 Accent { get; set; } = Accents[0].Color;
@@ -521,7 +521,7 @@ internal static class Ui
     }
 
     public static string Duration(TimeSpan t) =>
-        t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes:00} min" : t.TotalMinutes >= 1 ? $"{t.Minutes} min {t.Seconds:00} s" : $"{t.Seconds} s";
+        t.TotalHours >= 1 ? string.Format(Loc.HMin, (int)t.TotalHours, t.Minutes) : t.TotalMinutes >= 1 ? string.Format(Loc.MinS, t.Minutes, t.Seconds) : string.Format(Loc.S, t.Seconds);
 
     /// <summary>Game icon by icon id (actions, items), with a rounded frame.</summary>
     public static void GameIcon(uint icon, float size, Vector4? frame = null)

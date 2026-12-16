@@ -37,7 +37,7 @@ public sealed unsafe class RecipeLogOverlay : Window
 
     public RecipeLogOverlay(Configuration config, CraftExecutor executor, Action openMain, Action openProgress, Func<bool> progressShown,
         ShutdownWindow shutdown)
-        : base("MeisterCraft Menge###MeisterCraftRecipeLog",
+        : base(Loc.QuantityTitle,
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse |
             ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
             ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove)
@@ -84,6 +84,7 @@ public sealed unsafe class RecipeLogOverlay : Window
 
     public override void PreDraw()
     {
+        WindowName = Loc.QuantityTitle;
         _theme = Theme.Push();
         var addon = LogAddon();
         if (addon == null)
@@ -129,7 +130,7 @@ public sealed unsafe class RecipeLogOverlay : Window
         ImGui.SameLine();
         ImGui.TextColored(Ui.Accent, "MeisterCraft");
         ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - h);
-        if (Ui.IconButton("openMain", FontAwesomeIcon.ExternalLinkAlt, "MeisterCraft-Hauptfenster öffnen", Ui.Muted, h))
+        if (Ui.IconButton("openMain", FontAwesomeIcon.ExternalLinkAlt, Loc.OpenMeisterCraft, Ui.Muted, h))
             _openMain();
         ImGui.Spacing();
     }
@@ -147,7 +148,7 @@ public sealed unsafe class RecipeLogOverlay : Window
 
         // [-] [amount] [+]
         var step = ImGui.GetIO().KeyCtrl ? 10 : 1;
-        if (Ui.IconButton("minus", FontAwesomeIcon.Minus, $"-{step} (mit Strg: 10)", Ui.Accent, h))
+        if (Ui.IconButton("minus", FontAwesomeIcon.Minus, string.Format(Loc.Ctrl, step), Ui.Accent, h))
             _amount -= step;
         ImGui.SameLine(0, gap);
         ImGui.SetNextItemWidth(full - 2 * (h + gap));
@@ -157,17 +158,17 @@ public sealed unsafe class RecipeLogOverlay : Window
             var wheel = ImGui.GetIO().MouseWheel;
             if (wheel != 0)
                 _amount += (int)MathF.Round(wheel) * step;
-            ImGui.SetTooltip(inItems ? "Anzahl Stück. Mausrad: ±1, mit Strg ±10" : "Anzahl Crafts. Mausrad: ±1, mit Strg ±10");
+            ImGui.SetTooltip(inItems ? Loc.ItemsScrollCtrl : Loc.CraftsScrollCtrl);
         }
         ImGui.SameLine(0, gap);
-        if (Ui.IconButton("plus", FontAwesomeIcon.Plus, $"+{step} (mit Strg: 10)", Ui.Accent, h))
+        if (Ui.IconButton("plus", FontAwesomeIcon.Plus, string.Format(Loc.CtrlRecipeLogOverlay, step), Ui.Accent, h))
             _amount += step;
         _amount = Math.Clamp(_amount, 1, 99999);
 
         if (recipe.AmountResult > 1)
         {
             var mode = _config.OrderInItems ? 0 : 1;
-            if (Ui.Segmented("mode", ["Stück", "Crafts"], ref mode, full))
+            if (Ui.Segmented("mode", [Loc.Items, Loc.Crafts], ref mode, full))
             {
                 // keep the same number of crafts when switching the unit
                 _amount = mode == 0 ? crafts * recipe.AmountResult : crafts;
@@ -177,19 +178,19 @@ public sealed unsafe class RecipeLogOverlay : Window
             }
         }
 
-        if (Ui.Button($"Max ({_maxCrafts} Crafts)##max", Ui.Muted, full, FontAwesomeIcon.ArrowUp))
+        if (Ui.Button(string.Format(Loc.MaxCrafts, _maxCrafts), Ui.Muted, full, FontAwesomeIcon.ArrowUp))
             _amount = Math.Max(1, inItems ? _maxCrafts * recipe.AmountResult : _maxCrafts);
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(_maxCrafts > 0
-                ? "So viel, wie das Material im Inventar hergibt" + (_config.CraftIntermediates ? " (fehlende Vorprodukte mitgerechnet)." : ".")
-                : "Für keinen einzigen Craft genug Material.");
+                ? Loc.MaximumWithCurrentInventory + (_config.CraftIntermediates ? Loc.IncludingCraftableComponents : ".")
+                : Loc.NotEnoughMaterialsForOneCraft);
 
         ImGui.Spacing();
-        if (Ui.Button($"{crafts}× craften##go", null, full, FontAwesomeIcon.Play))
+        if (Ui.Button(string.Format(Loc.CraftGo, crafts), null, full, FontAwesomeIcon.Play))
             Start(recipe, crafts, true);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Job, Food/Pots, Reparatur, Vorprodukte und Rotation werden automatisch erledigt.");
-        if (Ui.Button("Nur einreihen##queue", Ui.Muted, full, FontAwesomeIcon.ListUl))
+            ImGui.SetTooltip(Loc.HandlesGearSetsBuffsRepairsComponents);
+        if (Ui.Button(Loc.AddToQueueQueue, Ui.Muted, full, FontAwesomeIcon.ListUl))
             Start(recipe, crafts, false);
         ShutdownSwitch(_shutdown);
 
@@ -197,28 +198,28 @@ public sealed unsafe class RecipeLogOverlay : Window
         ImGui.Spacing();
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + full);
         if (recipe.AmountResult > 1)
-            ImGui.TextColored(Ui.Muted, $"{crafts} Crafts, ergibt {crafts * recipe.AmountResult} Stück");
+            ImGui.TextColored(Ui.Muted, string.Format(Loc.CraftsYieldItems, crafts, crafts * recipe.AmountResult));
         if (_plan != null)
         {
             var missing = _plan.Raw.Where(r => r.Missing > 0).ToList();
             if (missing.Count == 0)
-                InfoLine(FontAwesomeIcon.CheckCircle, Ui.Good, "Material vollständig");
+                InfoLine(FontAwesomeIcon.CheckCircle, Ui.Good, Loc.MaterialsReady);
             else
                 InfoLine(FontAwesomeIcon.ExclamationTriangle, _maxCrafts > 0 ? Ui.Warn : Ui.Bad,
-                    _maxCrafts > 0 ? $"Material reicht für {_maxCrafts} Crafts" : "Material fehlt",
-                    string.Join("\n", missing.Take(12).Select(r => $"{r.Name}: fehlt {r.Missing}")));
+                    _maxCrafts > 0 ? string.Format(Loc.EnoughForCrafts, _maxCrafts) : Loc.MissingMaterialsRecipeLogOverlay,
+                    string.Join("\n", missing.Take(12).Select(r => string.Format(Loc.MissingRecipeLogOverlay, r.Name, r.Missing))));
             if (_plan.Intermediates.Count > 0)
-                InfoLine(FontAwesomeIcon.Cubes, Ui.Accent, $"+{_plan.Intermediates.Sum(i => i.Crafts)} Vorprodukt-Crafts",
+                InfoLine(FontAwesomeIcon.Cubes, Ui.Accent, string.Format(Loc.ComponentCraftsRecipeLogOverlay, _plan.Intermediates.Sum(i => i.Crafts)),
                     string.Join("\n", _plan.Intermediates.Select(i => $"{i.Crafts}× {i.Name}")));
         }
         if (_infoTime is { } time)
-            InfoLine(FontAwesomeIcon.HourglassHalf, Ui.Accent, $"Dauer ca. {Ui.Duration(time)}",
-                "Geschätzt aus der gespeicherten Rotation (Vorprodukte eingerechnet).\nIm Fortschrittsfenster läuft sie rückwärts.");
+            InfoLine(FontAwesomeIcon.HourglassHalf, Ui.Accent, string.Format(Loc.About, Ui.Duration(time)),
+                Loc.BasedOnTheSavedRotationIncluding);
         var have = GameUi.ItemCountAny(recipe.ItemId);
         if (have > 0)
-            InfoLine(FontAwesomeIcon.Box, Ui.Muted, $"Im Inventar: {have}");
+            InfoLine(FontAwesomeIcon.Box, Ui.Muted, string.Format(Loc.InStockRecipeLogOverlay, have));
         var queued = _executor.Queue.Sum(j => j.Remaining);
-        if (queued > 0 && InfoLine(FontAwesomeIcon.ListOl, Ui.Accent, $"Warteschlange: {queued} offen", "Klick: Warteschlange starten"))
+        if (queued > 0 && InfoLine(FontAwesomeIcon.ListOl, Ui.Accent, string.Format(Loc.QueueLeft, queued), Loc.ClickToStartQueue))
             _executor.Start();
         ImGui.PopTextWrapPos();
     }
@@ -278,29 +279,29 @@ public sealed unsafe class RecipeLogOverlay : Window
         Ui.Bar("run", f, new Vector2(full, h), Ui.Accent, $"{done} / {job.Total}", true);
         var (queueDone, queueTotal) = _executor.QueueProgress();
         if (queueTotal > job.Total)
-            ImGui.TextColored(Ui.Muted, $"Gesamt: {queueDone} / {queueTotal}");
+            ImGui.TextColored(Ui.Muted, string.Format(Loc.Total, queueDone, queueTotal));
 
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + full);
         Ui.Dot(_executor.PauseRequested ? Ui.Warn : Ui.Good, true);
         ImGui.SameLine();
-        var status = _executor.PauseRequested ? "Pausiert nach diesem Craft" : _executor.Status.Length > 0 ? _executor.Status : "Läuft";
+        var status = _executor.PauseRequested ? Loc.PausingAfterThisCraft : _executor.Status.Length > 0 ? _executor.Status : Loc.Running;
         ImGui.TextColored(Ui.Muted, status);
         ImGui.PopTextWrapPos();
 
         ImGui.Spacing();
         var half = (full - Ui.S(6)) / 2;
         ImGui.BeginDisabled(_executor.PauseRequested);
-        if (Ui.Button("Pause##pause", Ui.Warn, half, FontAwesomeIcon.Pause))
+        if (Ui.Button(Loc.Pause, Ui.Warn, half, FontAwesomeIcon.Pause))
             _executor.PauseAfterCurrentCraft();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Nach diesem Craft pausieren");
+            ImGui.SetTooltip(Loc.PauseAfterThisCraftProgressWindow);
         ImGui.SameLine(0, Ui.S(6));
-        if (Ui.Button("Stopp##stop", Ui.Bad, half, FontAwesomeIcon.Stop))
+        if (Ui.Button(Loc.StopStop, Ui.Bad, half, FontAwesomeIcon.Stop))
             _executor.Stop();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Sofort anhalten");
-        if (Ui.Button("Fortschrittsfenster##progress", Ui.Muted, full, FontAwesomeIcon.ChartLine))
+            ImGui.SetTooltip(Loc.StopNow);
+        if (Ui.Button(Loc.ProgressWindowProgress, Ui.Muted, full, FontAwesomeIcon.ChartLine))
             _openProgress();
         ShutdownSwitch(_shutdown);
     }
@@ -309,8 +310,8 @@ public sealed unsafe class RecipeLogOverlay : Window
     internal static void ShutdownSwitch(ShutdownWindow shutdown)
     {
         var armed = shutdown.Armed;
-        if (Ui.Switch("Danach Spiel beenden##shutdown", ref armed,
-                "Sind alle Crafts dieses Auftrags (und der Warteschlange) fertig, startet ein 30-s-Countdown mit Abbrechen-Knopf. Danach wird das Rezeptbuch geschlossen und das Spiel über „Spiel beenden“ verlassen. Bei einem Halt oder Fehler passiert nichts. Gilt nur für die aktuellen Aufträge."))
+        if (Ui.Switch(Loc.ExitGameWhenDone, ref armed,
+                Loc.WhenAllQueuedCraftsFinishA))
             shutdown.Armed = armed;
     }
 }

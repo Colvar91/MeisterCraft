@@ -112,8 +112,8 @@ public sealed class IceWatchdog
             if (!_gaveUp)
             {
                 _gaveUp = true;
-                Svc.Log.Warning($"[ICE-Wächter] ICE hängt weiterhin in „{state}“ – {MaxRestarts} Neustarts haben nicht geholfen.");
-                Svc.Chat.PrintError($"[MeisterCraft] ICE hängt weiterhin in „{state}“, auch nach {MaxRestarts} Neustarts. Bitte in ICE nachsehen.");
+                Svc.Log.Warning(string.Format(Loc.ICEWatchdogStillAtAfterRestarts, state, MaxRestarts));
+                Svc.Chat.PrintError(string.Format(Loc.MeisterCraftICEIsStuckAtAfter, state, MaxRestarts));
             }
             return;
         }
@@ -127,9 +127,9 @@ public sealed class IceWatchdog
         _lastRestart = now;
         var stuck = now - _since;
         _since = now;
-        Svc.Log.Info($"[ICE-Wächter] ICE hing {stuck.TotalMinutes:F1} min in „{state}“ – Neustart {Restarts}/{MaxRestarts}.");
+        Svc.Log.Info(string.Format(Loc.ICEWatchdogStuckForMinAt, stuck.TotalMinutes, state, Restarts, MaxRestarts));
         if (_config.ChatMessages)
-            Svc.Chat.Print($"[MeisterCraft] ICE hing {(int)stuck.TotalMinutes} min in „{state}“ – wird neu gestartet ({Restarts}/{MaxRestarts}).");
+            Svc.Chat.Print(string.Format(Loc.MeisterCraftICEStuckForMinAt, (int)stuck.TotalMinutes, state, Restarts, MaxRestarts));
         if (Invoke(_disable, "Disable"))
             _enableAt = now.AddSeconds(3);
     }
@@ -143,7 +143,7 @@ public sealed class IceWatchdog
         }
         catch (Exception e)
         {
-            Svc.Log.Warning($"[ICE-Wächter] ICE.{name} ging nicht: {e.Message}");
+            Svc.Log.Warning(string.Format(Loc.ICEWatchdogICEFailed, name, e.Message));
             return false;
         }
     }

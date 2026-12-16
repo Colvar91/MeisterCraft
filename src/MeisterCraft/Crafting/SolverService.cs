@@ -115,7 +115,7 @@ public sealed class SolverService : IDisposable
     public Task<CraftPlan> SolveCosmicAsync(RecipeInfo recipe, CrafterStats stats, int charges, int itemsSharing, ushort initialQuality = 0, string? label = null) =>
         Task.Run(() =>
         {
-            using var _ = Track(label ?? $"Rotation für {recipe.ItemName}");
+            using var _ = Track(label ?? string.Format(Loc.RotationFor, recipe.ItemName));
             return SolveCosmic(recipe, stats, charges, itemsSharing, initialQuality);
         }, _cts.Token);
 
@@ -354,11 +354,11 @@ public sealed class SolverService : IDisposable
                     _plans[PlanKey(settings, p.InitialQuality)] = (CraftPlan.Create(settings, result, start), p.InitialQuality);
                 loaded++;
             }
-            Svc.Log?.Info($"{loaded} gespeicherte Rotationen geladen.");
+            Svc.Log?.Info(string.Format(Loc.LoadedSavedRotations, loaded));
         }
         catch (Exception e)
         {
-            Svc.Log?.Warning($"Gespeicherte Rotationen konnten nicht geladen werden: {e.Message}");
+            Svc.Log?.Warning(string.Format(Loc.CouldNotLoadRotations, e.Message));
         }
     }
 
@@ -398,7 +398,7 @@ public sealed class SolverService : IDisposable
         }
         catch (Exception e)
         {
-            Svc.Log?.Warning($"Rotationen konnten nicht gespeichert werden: {e.Message}");
+            Svc.Log?.Warning(string.Format(Loc.CouldNotSaveRotations, e.Message));
         }
     }
 
@@ -470,7 +470,7 @@ public sealed class SolverService : IDisposable
     public Task<CraftPlan> SolveAsync(SimSettings settings, SimulationState? start = null, string? label = null) =>
         Task.Run(() =>
         {
-            using var _ = Track(label ?? "Rotation");
+            using var _ = Track(label ?? Loc.Rotation);
             return Solve(settings, start);
         }, _cts.Token);
 
@@ -647,7 +647,7 @@ public sealed class SolverService : IDisposable
             }
             catch (Exception e)
             {
-                Svc.Log?.Warning(e, "Vorausberechnung fehlgeschlagen");
+                Svc.Log?.Warning(e, Loc.PrecomputationFailed);
             }
         });
     }
@@ -672,7 +672,7 @@ public sealed class SolverService : IDisposable
         {
             try
             {
-                using var _ = Track("Vorbereitung für Sonderzustände");
+                using var _ = Track(Loc.PreparingForSpecialConditions);
                 solver.Prepare(start);
             }
             catch (Exception e) when (e is OperationCanceledException or NoSolutionException)
@@ -681,7 +681,7 @@ public sealed class SolverService : IDisposable
             catch (Exception e)
             {
                 Forget(solver);
-                Svc.Log?.Warning(e, "Vorbereitung fehlgeschlagen");
+                Svc.Log?.Warning(e, Loc.PreparationFailed);
             }
             finally
             {
@@ -782,7 +782,7 @@ public sealed class SolverService : IDisposable
                 break;
             if (best != null && clock.Elapsed > DecisionTimeBudget)
             {
-                Svc.Log?.Debug($"Entscheidung nach {clock.Elapsed.TotalSeconds:F1} s mit der besten bisherigen Lösung beendet.");
+                Svc.Log?.Debug(string.Format(Loc.UsingBestSolutionFoundAfterS, clock.Elapsed.TotalSeconds));
                 break;
             }
             Value value;
@@ -811,7 +811,7 @@ public sealed class SolverService : IDisposable
                 best = value;
         }
         if (best == null)
-            throw new NoSolutionException("Für diesen Zustand gibt es keine Aktion mehr, die den Craft abschließt.");
+            throw new NoSolutionException(Loc.NoActionCanCompleteThisCraft);
 
         var actions = new List<SolverAction> { best.Action };
         actions.AddRange(best.Tail);

@@ -146,11 +146,11 @@ public sealed class MacroSolver
             var sw = Stopwatch.StartNew();
             var initial = start ?? SimulationState.Initial(_settings);
             if (initial.IsFinal(_settings))
-                throw new NoSolutionException("Die Synthese ist bereits abgeschlossen.");
+                throw new NoSolutionException(SolverText.AlreadyComplete);
 
             FinishSolver ??= new FinishSolver(_settings, _cancel);
             if (!FinishSolver.CanFinish(initial))
-                throw new NoSolutionException("Mit diesen Werten kann der Fortschritt nicht auf 100 % gebracht werden.");
+                throw new NoSolutionException(SolverText.NotEnoughProgress);
 
             if (QualityUbSolver is null)
             {
@@ -185,7 +185,7 @@ public sealed class MacroSolver
                 actions.AddRange(ActionCombo.Actions(c));
 
             if (!SimulationState.TryFromMacro(_settings, actions, out var final, out var failed, initial))
-                throw new InvalidOperationException($"Interner Fehler: Lösung ist ungültig (Aktion {failed}).");
+                throw new InvalidOperationException(string.Format(SolverText.InvalidSolution, failed));
             sw.Stop();
             return new SolveResult(
                 actions,
@@ -309,9 +309,9 @@ public sealed class MacroSolver
         }
 
         if (solution is null || solution.Score < floor)
-            throw new NoSolutionException("Keine Lösung gefunden.");
+            throw new NoSolutionException(SolverText.NoSolution);
         if (!_options.AllowNonMaxQualitySolutions && solution.Score.QualityUpperBound < _settings.MaxQuality)
-            throw new NoSolutionException("Die Zielqualität ist mit diesen Werten nicht erreichbar.");
+            throw new NoSolutionException(SolverText.UnreachableQuality);
         return (solution.Combos, queue.ProcessedNodes);
     }
 

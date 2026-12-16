@@ -142,7 +142,7 @@ public sealed class ConsumableManager(Configuration config)
         };
         foreach (var s in player.StatusList)
             if (ids.Contains(s.StatusId))
-                return s.RemainingTime > 0 ? $"aktiv, noch {TimeSpan.FromSeconds(s.RemainingTime):mm\\:ss}" : "aktiv";
-        return "nicht aktiv";
+                return s.RemainingTime > 0 ? string.Format(Loc.ActiveLeft, TimeSpan.FromSeconds(s.RemainingTime)) : Loc.Active;
+        return Loc.Inactive;
     }
 }
