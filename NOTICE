@@ -1,0 +1,21 @@
+MeisterCraft
+============
+
+Der Crafting-Simulator und -Solver (src/MeisterCraft.Solver) ist eine C#-Portierung von
+raphael-rs (https://github.com/KonaeAkira/raphael-rs), Copyright KonaeAkira und Mitwirkende,
+lizenziert unter der Apache License, Version 2.0 (siehe LICENSE-APACHE-2.0.txt).
+
+Änderungen gegenüber raphael-rs: Übersetzung nach C#, eigene Datenstrukturen (gepackte
+Pareto-Fronten, threadsichere Tabellen), parallele Vorberechnung und Suche, Neuberechnung
+mitten im Craft, Kombination "Standard- + Fortgeschrittene Berührung" nach "Einfache Berührung",
+Schranken-Abfrage und "muss schlagen"-Suche für Entscheidungen unter Sonderzuständen.
+
+Die Referenzwerte in tests/MeisterCraft.DataCheck und tests/MeisterCraft.Solver.Tests stammen
+aus den Tests von raphael-rs (Apache-2.0).
+
+Die Schnittstellennamen für Ice's Cosmic Exploration (Artisan-IPC: "Artisan.CraftItem",
+"Artisan.IsBusy", …) wurden übernommen, damit ICE MeisterCraft ansprechen kann; es wurde kein
+Code von Artisan übernommen.
+
+FINAL FANTASY XIV © SQUARE ENIX CO., LTD. Alle Rechte vorbehalten. MeisterCraft ist ein
+inoffizielles Drittanbieter-Werkzeug und steht in keiner Verbindung zu Square Enix.

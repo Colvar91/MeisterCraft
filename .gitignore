@@ -1,0 +1,8 @@
+bin/
+obj/
+*.user
+/Plugin/
+/Plugin_alt_*/
+*.pdb
+__pycache__/
+.vs/

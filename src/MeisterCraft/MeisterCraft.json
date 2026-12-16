@@ -1,0 +1,9 @@
+{
+  "Author": "MeisterCraft",
+  "Name": "MeisterCraft",
+  "Punchline": "Exakter Crafting-Solver: 100 % Qualität, Makros, Food/Pots, Rezeptketten, Cosmic Exploration.",
+  "Description": "Berechnet für jedes Rezept die optimale Aktionsfolge (höchste Qualität, dann wenigste Schritte), erzeugt Ingame-Makros, führt Crafts automatisch aus, erneuert Buff Food, Tränke und Handbücher, arbeitet Rezeptketten (Vorprodukte) ab und unterstützt alle Cosmic-Exploration-Missionen. Kann Artisan als Crafting-Backend für Ice's Cosmic Exploration (ICE) ersetzen.\n\nCrafting-Solver: C#-Portierung von raphael-rs (Apache-2.0).",
+  "Tags": ["crafting", "solver", "macro", "cosmic exploration"],
+  "CategoryTags": ["jobs"],
+  "RepoUrl": "https://github.com/Colvar91/MeisterCraft"
+}

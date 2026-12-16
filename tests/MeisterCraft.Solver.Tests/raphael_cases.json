@@ -1,0 +1,519 @@
+[
+ {
+  "name": "unsolvable",
+  "max_cp": 100,
+  "max_durability": 60,
+  "max_progress": 4000,
+  "max_quality": 1000,
+  "base_progress": 100,
+  "base_quality": 100,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": null
+ },
+ {
+  "name": "zero_quality",
+  "max_cp": 80,
+  "max_durability": 60,
+  "max_progress": 1920,
+  "max_quality": 1000,
+  "base_progress": 100,
+  "base_quality": 100,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 0,
+   "steps": 5,
+   "duration": 14,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "max_quality",
+  "max_cp": 400,
+  "max_durability": 60,
+  "max_progress": 2000,
+  "max_quality": 1000,
+  "base_progress": 100,
+  "base_quality": 100,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 1000,
+   "steps": 11,
+   "duration": 28,
+   "overflow_quality": 100
+  }
+ },
+ {
+  "name": "rinascita_3700_3280",
+  "max_cp": 680,
+  "max_durability": 70,
+  "max_progress": 5060,
+  "max_quality": 12628,
+  "base_progress": 229,
+  "base_quality": 224,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 10623,
+   "steps": 26,
+   "duration": 70,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "pactmaker_3240_3130",
+  "max_cp": 600,
+  "max_durability": 70,
+  "max_progress": 4300,
+  "max_quality": 12800,
+  "base_progress": 200,
+  "base_quality": 215,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 8912,
+   "steps": 21,
+   "duration": 55,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "pactmaker_3240_3130_heart_and_soul",
+  "max_cp": 600,
+  "max_durability": 70,
+  "max_progress": 4300,
+  "max_quality": 12800,
+  "base_progress": 200,
+  "base_quality": 215,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "all",
+  "mask_ops": [
+   [
+    "remove",
+    "TrainedEye"
+   ],
+   [
+    "remove",
+    "QuickInnovation"
+   ]
+  ],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 9608,
+   "steps": 24,
+   "duration": 65,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "diadochos_4021_3660",
+  "max_cp": 640,
+  "max_durability": 70,
+  "max_progress": 6600,
+  "max_quality": 14040,
+  "base_progress": 249,
+  "base_quality": 247,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 9688,
+   "steps": 25,
+   "duration": 68,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "indagator_3858_4057",
+  "max_cp": 687,
+  "max_durability": 70,
+  "max_progress": 5720,
+  "max_quality": 12900,
+  "base_progress": 239,
+  "base_quality": 271,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 12793,
+   "steps": 27,
+   "duration": 72,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "rarefied_tacos_de_carne_asada_4785_4758",
+  "max_cp": 646,
+  "max_durability": 80,
+  "max_progress": 6600,
+  "max_quality": 12000,
+  "base_progress": 256,
+  "base_quality": 265,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": false,
+  "expected": {
+   "capped_quality": 12000,
+   "steps": 21,
+   "duration": 56,
+   "overflow_quality": 123
+  }
+ },
+ {
+  "name": "stuffed_peppers_2",
+  "max_cp": 646,
+  "max_durability": 80,
+  "max_progress": 6300,
+  "max_quality": 11400,
+  "base_progress": 289,
+  "base_quality": 360,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 11400,
+   "steps": 15,
+   "duration": 42,
+   "overflow_quality": 336
+  }
+ },
+ {
+  "name": "stuffed_peppers_2_heart_and_soul",
+  "max_cp": 646,
+  "max_durability": 80,
+  "max_progress": 6300,
+  "max_quality": 11400,
+  "base_progress": 289,
+  "base_quality": 360,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "all",
+  "mask_ops": [
+   [
+    "remove",
+    "TrainedEye"
+   ],
+   [
+    "remove",
+    "QuickInnovation"
+   ]
+  ],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 11400,
+   "steps": 15,
+   "duration": 42,
+   "overflow_quality": 336
+  }
+ },
+ {
+  "name": "stuffed_peppers_2_quick_innovation",
+  "max_cp": 646,
+  "max_durability": 80,
+  "max_progress": 6300,
+  "max_quality": 11400,
+  "base_progress": 289,
+  "base_quality": 360,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "all",
+  "mask_ops": [
+   [
+    "remove",
+    "TrainedEye"
+   ],
+   [
+    "remove",
+    "HeartAndSoul"
+   ]
+  ],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 11400,
+   "steps": 15,
+   "duration": 42,
+   "overflow_quality": 336
+  }
+ },
+ {
+  "name": "rakaznar_lapidary_hammer_4462_4391",
+  "max_cp": 569,
+  "max_durability": 80,
+  "max_progress": 6600,
+  "max_quality": 6500,
+  "base_progress": 237,
+  "base_quality": 245,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 6500,
+   "steps": 16,
+   "duration": 43,
+   "overflow_quality": 369
+  }
+ },
+ {
+  "name": "black_star_4048_3997",
+  "max_cp": 596,
+  "max_durability": 40,
+  "max_progress": 3000,
+  "max_quality": 5500,
+  "base_progress": 250,
+  "base_quality": 312,
+  "job_level": 90,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 5500,
+   "steps": 11,
+   "duration": 29,
+   "overflow_quality": 302
+  }
+ },
+ {
+  "name": "claro_walnut_lumber_4900_4800",
+  "max_cp": 620,
+  "max_durability": 40,
+  "max_progress": 3000,
+  "max_quality": 11000,
+  "base_progress": 300,
+  "base_quality": 368,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 11000,
+   "steps": 13,
+   "duration": 35,
+   "overflow_quality": 627
+  }
+ },
+ {
+  "name": "rakaznar_lapidary_hammer_4900_4800",
+  "max_cp": 620,
+  "max_durability": 80,
+  "max_progress": 6600,
+  "max_quality": 6000,
+  "base_progress": 261,
+  "base_quality": 266,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 6000,
+   "steps": 14,
+   "duration": 40,
+   "overflow_quality": 455
+  }
+ },
+ {
+  "name": "rarefied_tacos_de_carne_asada_4966_4817",
+  "max_cp": 626,
+  "max_durability": 80,
+  "max_progress": 6600,
+  "max_quality": 5400,
+  "base_progress": 264,
+  "base_quality": 267,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 5400,
+   "steps": 14,
+   "duration": 38,
+   "overflow_quality": 638
+  }
+ },
+ {
+  "name": "archeo_kingdom_broadsword_4966_4914",
+  "max_cp": 745,
+  "max_durability": 70,
+  "max_progress": 7500,
+  "max_quality": 8250,
+  "base_progress": 264,
+  "base_quality": 271,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 8250,
+   "steps": 17,
+   "duration": 46,
+   "overflow_quality": 339
+  }
+ },
+ {
+  "name": "hardened_survey_plank_5558_5216",
+  "max_cp": 753,
+  "max_durability": 20,
+  "max_progress": 4700,
+  "max_quality": 14900,
+  "base_progress": 310,
+  "base_quality": 324,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": false,
+  "expected": {
+   "capped_quality": 14900,
+   "steps": 21,
+   "duration": 53,
+   "overflow_quality": 439
+  }
+ },
+ {
+  "name": "hardened_survey_plank_5558_5216_heart_and_soul_quick_innovation",
+  "max_cp": 500,
+  "max_durability": 20,
+  "max_progress": 4700,
+  "max_quality": 14900,
+  "base_progress": 310,
+  "base_quality": 324,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "all",
+  "mask_ops": [
+   [
+    "remove",
+    "TrainedEye"
+   ]
+  ],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 11427,
+   "steps": 25,
+   "duration": 68,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "ceviche_4900_4800_no_quality",
+  "max_cp": 620,
+  "max_durability": 70,
+  "max_progress": 8050,
+  "max_quality": 0,
+  "base_progress": 261,
+  "base_quality": 266,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 0,
+   "steps": 8,
+   "duration": 22,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "ce_high_progress_zero_achieved_quality",
+  "max_cp": 720,
+  "max_durability": 25,
+  "max_progress": 19800,
+  "max_quality": 1100,
+  "base_progress": 286,
+  "base_quality": 293,
+  "job_level": 100,
+  "ssh": 0,
+  "mask_base": "regular",
+  "mask_ops": [],
+  "allow_non_max": true,
+  "expected": {
+   "capped_quality": 0,
+   "steps": 30,
+   "duration": 80,
+   "overflow_quality": 0
+  }
+ },
+ {
+  "name": "ce_stellar_steady_hand",
+  "max_cp": 450,
+  "max_durability": 80,
+  "max_progress": 6600,
+  "max_quality": 12000,
+  "base_progress": 261,
+  "base_quality": 266,
+  "job_level": 100,
+  "ssh": 1,
+  "mask_base": "regular",
+  "mask_ops": [
+   [
+    "remove",
+    "Manipulation"
+   ]
+  ],
+  "allow_non_max": false,
+  "expected": {
+   "capped_quality": 12000,
+   "steps": 22,
+   "duration": 60,
+   "overflow_quality": 21
+  }
+ },
+ {
+  "name": "ce_stellar_steady_hand_2",
+  "max_cp": 450,
+  "max_durability": 80,
+  "max_progress": 6600,
+  "max_quality": 12000,
+  "base_progress": 261,
+  "base_quality": 266,
+  "job_level": 100,
+  "ssh": 2,
+  "mask_base": "regular",
+  "mask_ops": [
+   [
+    "remove",
+    "Manipulation"
+   ]
+  ],
+  "allow_non_max": false,
+  "expected": {
+   "capped_quality": 12000,
+   "steps": 20,
+   "duration": 53,
+   "overflow_quality": 327
+  }
+ }
+]
