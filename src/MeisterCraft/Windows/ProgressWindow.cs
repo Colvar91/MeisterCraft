@@ -26,7 +26,8 @@ public sealed class ProgressWindow : Window, IDisposable
     private readonly ShutdownWindow _shutdown;
     private Theme.Pushed _theme;
     private int _lastCrafts = -1;
-    private bool _closeWhenDone;  // set while an order runs: close together with the synthesis window afterwards
+    private bool _closeWhenDone;  // set while an order runs: close when it ends (done, stopped, paused or halted)
+    private DateTime? _endedAt;    // when the run stopped running (for the short delay after an error)
     private CraftJob? _lastJob;    // shown full after the last craft until the panel closes
     private float _width;          // panel width the content asked for (applied animated in PreDraw)
     private float _needed;         // widest row of this frame
@@ -79,10 +80,22 @@ public sealed class ProgressWindow : Window, IDisposable
         if (_executor.Running)
         {
             _closeWhenDone = true;
+            _endedAt = null;
             return;
         }
-        // all orders done: close as soon as the game's synthesis window is gone (the summary is in the chat)
-        if (_closeWhenDone && _executor.CurrentJob == null && _executor.Run.FinishedAt != null && !GameUi.IsReady(GameUi.SynthesisAddon))
+        if (!_closeWhenDone)
+            return; // opened by hand while nothing runs: stays until closed
+        _endedAt ??= DateTime.Now;
+        var finished = _executor.CurrentJob == null && _executor.Run.FinishedAt != null;
+        var close = finished
+            // all orders done: together with the game's synthesis window (the summary is in the chat)
+            ? !GameUi.IsReady(GameUi.SynthesisAddon)
+            // halted by an error: the reason stays readable for a moment (it is in the chat as well)
+            : _executor.LastError != null
+            ? DateTime.Now - _endedAt.Value > TimeSpan.FromSeconds(6)
+            // stopped, paused or queue cleared: at once (a synthesis left open does not keep the panel)
+            : true;
+        if (close)
         {
             _closeWhenDone = false;
             IsOpen = false;
@@ -185,7 +198,8 @@ public sealed class ProgressWindow : Window, IDisposable
         Ui.ItemIcon(job.Recipe.ItemId, icon);
         ImGui.SameLine();
         var finished = _executor.CurrentJob == null;
-        var (text, color, pulse) = finished ? (Loc.DoneRotationBatch, Ui.Good, false)
+        var (text, color, pulse) = finished
+            ? _executor.Run.FinishedAt != null ? (Loc.DoneRotationBatch, Ui.Good, false) : (Loc.Stopped, Ui.Warn, false)
             : _executor.Running
             ? (_executor.PauseRequested ? Loc.PausingAfterThisCraft : Loc.Running, _executor.PauseRequested ? Ui.Warn : Ui.Good, true)
             : _executor.LastError != null ? (Loc.Halted, Ui.Bad, false)
